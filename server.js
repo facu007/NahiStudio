@@ -913,6 +913,7 @@ async function saveSiteContentFull(incomingContent) {
 }
 
 async function getPublishedSchedulesMap() {
+  let result = null;
   if (supabase) {
     try {
       const { data, error } = await supabase
@@ -921,19 +922,51 @@ async function getPublishedSchedulesMap() {
         .eq('key', 'published_schedules')
         .maybeSingle();
       if (!error && data && data.value && typeof data.value === 'object') {
-        const normalized = { days: data.value.days || {} };
-        localDatabase.publishedSchedules = normalized;
-        savePublishedSchedulesLocal(normalized);
-        return normalized;
+        result = { days: data.value.days || {} };
       }
     } catch (e) {
       console.warn('[Supabase] Error leyendo published_schedules:', e.message);
     }
   }
-  if (!localDatabase.publishedSchedules || !localDatabase.publishedSchedules.days) {
-    localDatabase.publishedSchedules = loadPublishedSchedulesLocal();
+  if (!result || !result.days || Object.keys(result.days).length === 0) {
+    if (!localDatabase.publishedSchedules || !localDatabase.publishedSchedules.days) {
+      localDatabase.publishedSchedules = loadPublishedSchedulesLocal();
+    }
+    result = localDatabase.publishedSchedules;
   }
-  return localDatabase.publishedSchedules;
+
+  // Si todas las fechas publicadas quedaron en el pasado, generar automáticamente los próximos 6 días hábiles (Lunes a Sábado)
+  const todayStr = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+  const hasFutureDays = Object.values(result.days || {}).some(d => d && d.published !== false && d.date >= todayStr);
+  if (!hasFutureDays) {
+    const generatedDays = { ...(result.days || {}) };
+    const defaultTimes = ['10:00', '11:30', '14:00', '15:30', '17:00', '18:30'];
+    let cursor = new Date();
+    let added = 0;
+    while (added < 6) {
+      const dow = cursor.getDay();
+      if (dow !== 0) { // Lunes a Sábado
+        const y = cursor.getFullYear();
+        const m = String(cursor.getMonth() + 1).padStart(2, '0');
+        const d = String(cursor.getDate()).padStart(2, '0');
+        const dateKey = `${y}-${m}-${d}`;
+        if (dateKey >= todayStr) {
+          generatedDays[dateKey] = {
+            date: dateKey,
+            slots: defaultTimes.map(t => ({ time: t, crossedOut: false })),
+            published: true,
+            updatedAt: new Date().toISOString()
+          };
+          added++;
+        }
+      }
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    result = { days: generatedDays };
+    localDatabase.publishedSchedules = result;
+    savePublishedSchedulesLocal(result);
+  }
+  return result;
 }
 
 async function savePublishedSchedulesMap(mapObj) {
@@ -1408,11 +1441,11 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
     const content = await getSiteContentFull();
     const fallbackInfo = localDatabase.paymentInfo || content.paymentInfo || {
-      alias: '',
+      alias: 'NAHI.STUDIO',
       cbu: '',
       holder: 'Nahiara Ciamprone',
-      bank: '',
-      whatsapp: content.location?.whatsappNumber || ''
+      bank: 'Mercado Pago / Transferencia',
+      whatsapp: content.location?.whatsappNumber || '5492914491141'
     };
     return sendJson(res, 200, { paymentInfo: fallbackInfo });
   }

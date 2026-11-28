@@ -40,11 +40,11 @@
 
   // Datos de transferencia por defecto (editables desde el Panel Admin > Turnos > Datos para la seña)
   const DEFAULT_PAYMENT_INFO = {
-    alias: '',
+    alias: 'NAHI.STUDIO',
     cbu: '',
     holder: 'Nahiara Ciamprone',
-    bank: '',
-    whatsapp: ''
+    bank: 'Mercado Pago / Transferencia',
+    whatsapp: '5492914491141'
   };
 
   // Servicios oficiales por defecto (garantiza funcionamiento sin demoras)
