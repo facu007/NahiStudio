@@ -142,15 +142,11 @@
         <div id="reg-status" class="text-center text-xs min-h-[1.2rem] font-semibold"></div>
       </form>
 
-      <!-- Acceso para Administración con Contraseña -->
-      <div class="pt-3 border-t border-white/10 text-center space-y-2">
+      <!-- Nota de cuenta -->
+      <div class="pt-3 border-t border-white/10 text-center">
         <p class="text-[11px] text-[#d8c4d6]">
-          🔒 Para reservar turnos o administrar el estudio es obligatorio iniciar sesión.
+          Iniciá sesión con tu correo y contraseña o creá tu cuenta en la pestaña «Registrarse» para gestionar tus turnos.
         </p>
-        <button type="button" onclick="prepareAdminLogin()" class="inline-flex items-center gap-1.5 text-xs text-[#D4AF37] hover:text-white font-bold underline transition-colors pt-1">
-          <span class="material-symbols-outlined text-sm">admin_panel_settings</span>
-          <span>Acceso Administradora (Estudio)</span>
-        </button>
       </div>
 
     </div>
@@ -178,25 +174,6 @@
         return 'admin.html';
       }
       return side ? `turnos.html?side=${encodeURIComponent(side)}` : 'turnos.html';
-    }
-
-    function prepareAdminLogin() {
-      switchAuthTab('login');
-      const emailInput = document.getElementById('login-email');
-      const passInput = document.getElementById('login-password');
-      const adminEmail = (window.MicaBackend && window.MicaBackend.auth && window.MicaBackend.auth.getAdminEmail)
-        ? window.MicaBackend.auth.getAdminEmail()
-        : 'admin@nahistudio.com';
-      if (emailInput) emailInput.value = adminEmail;
-      if (passInput) {
-        passInput.value = '';
-        passInput.focus();
-      }
-      const banner = document.getElementById('auth-context-banner');
-      if (banner) {
-        banner.textContent = '🔒 Ingresá la contraseña de Administradora para abrir el Panel del Estudio.';
-        banner.classList.remove('hidden');
-      }
     }
 
     function switchAuthTab(tab) {
@@ -288,7 +265,7 @@
           window.location.replace('admin.html');
           return;
         }
-        prepareAdminLogin();
+        switchAuthTab('login');
       } else if (redirect === 'turnos') {
         if (window.MicaBackend && window.MicaBackend.auth && window.MicaBackend.auth.isAuthenticated()) {
           window.location.replace(getRedirectTarget(window.MicaBackend.auth.getUser()));
