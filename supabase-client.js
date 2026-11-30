@@ -20,7 +20,7 @@
     LOCAL_TURNOS: 'nahi_studio_turnos',
     DELETED_TURNOS: 'nahi_deleted_turnos',
     LOCAL_USERS: 'nahi_users_db',
-    GALLERY: 'nahi_gallery_photos_v4',
+    GALLERY: 'nahi_gallery_photos_v5',
     PUBLISHED_SCHEDULES: 'nahi_published_schedules',
     SITE_CONTENT: 'nahi_site_content',
     PAYMENT_INFO: 'nahi_payment_info',
@@ -1675,6 +1675,18 @@
             "sortOrder": 1
       },
       {
+            "id": "nahi_nail_vid_1",
+            "title": "Reel · Transición Animal Print & Chrome",
+            "badge": "Cara A · Video en Atelier",
+            "category": "nails",
+            "description": "Transición en cámara de preparación de estructura coffin a diseño animal print sobre base champagne metálica.",
+            "imageUrl": "fotos/igexport-DfYbk6ptM3G.mp4?v=3",
+            "mediaType": "video",
+            "isFeatured": true,
+            "isHero": true,
+            "sortOrder": 2
+      },
+      {
             "id": "nahi_nail_2",
             "title": "Sculpted 3D & Perlas",
             "badge": "Cara A · Relieve Escultórico",
@@ -1684,7 +1696,19 @@
             "mediaType": "image",
             "isFeatured": true,
             "isHero": true,
-            "sortOrder": 2
+            "sortOrder": 3
+      },
+      {
+            "id": "nahi_nail_vid_2",
+            "title": "Reel · Gothic Chrome & Tachas en Movimiento",
+            "badge": "Cara A · Video en Vivo",
+            "category": "nails",
+            "description": "Detalle en movimiento del set negro profundo con lettering gótico a mano alzada, cruces cromadas y tachas metálicas.",
+            "imageUrl": "fotos/igexport-De0QjOPN0VR.mp4?v=3",
+            "mediaType": "video",
+            "isFeatured": true,
+            "isHero": false,
+            "sortOrder": 4
       },
       {
             "id": "nahi_nail_3",
@@ -1695,8 +1719,8 @@
             "imageUrl": "fotos/imgi_6_928715819_1678752167229555_3258636658814047340_n.jpg?v=2",
             "mediaType": "image",
             "isFeatured": true,
-            "isHero": true,
-            "sortOrder": 3
+            "isHero": false,
+            "sortOrder": 5
       },
       {
             "id": "nahi_nail_4",
@@ -1708,7 +1732,7 @@
             "mediaType": "image",
             "isFeatured": true,
             "isHero": false,
-            "sortOrder": 4
+            "sortOrder": 6
       },
       {
             "id": "nahi_nail_5",
@@ -1720,7 +1744,7 @@
             "mediaType": "image",
             "isFeatured": true,
             "isHero": false,
-            "sortOrder": 5
+            "sortOrder": 7
       },
       {
             "id": "nahi_nail_6",
@@ -1732,7 +1756,7 @@
             "mediaType": "image",
             "isFeatured": true,
             "isHero": false,
-            "sortOrder": 6
+            "sortOrder": 8
       },
       {
             "id": "nahi_tattoo_1",
@@ -1744,7 +1768,19 @@
             "mediaType": "image",
             "isFeatured": true,
             "isHero": true,
-            "sortOrder": 7
+            "sortOrder": 9
+      },
+      {
+            "id": "nahi_tattoo_vid_1",
+            "title": "Reel · Sesión Blackwork & Puntillismo en Vivo",
+            "badge": "Cara B · Video de Estudio",
+            "category": "tattoo",
+            "description": "Proceso de tatuaje en estudio: máquina rotativa, sombreado de arrastre y acabado en piel.",
+            "imageUrl": "fotos/igexport-Dc1nPj0sBE7.mp4?v=3",
+            "mediaType": "video",
+            "isFeatured": true,
+            "isHero": true,
+            "sortOrder": 10
       },
       {
             "id": "nahi_tattoo_2",
@@ -1756,7 +1792,19 @@
             "mediaType": "image",
             "isFeatured": true,
             "isHero": true,
-            "sortOrder": 8
+            "sortOrder": 11
+      },
+      {
+            "id": "nahi_tattoo_vid_2",
+            "title": "Reel · Femme Spots & Fine Line Collection",
+            "badge": "Cara B · Video Fine Line",
+            "category": "tattoo",
+            "description": "Recorrido en video por diseños delicados de trazo fino: botánico en esternón, micro-lettering y coquette bow.",
+            "imageUrl": "fotos/igexport-Dd7r8REtC7P.mp4?v=3",
+            "mediaType": "video",
+            "isFeatured": true,
+            "isHero": false,
+            "sortOrder": 12
       },
       {
             "id": "nahi_tattoo_3",
@@ -1767,8 +1815,20 @@
             "imageUrl": "fotos/imgi_11_902024821_18111104054269189_4890881016085880301_n.jpg?v=2",
             "mediaType": "image",
             "isFeatured": true,
-            "isHero": true,
-            "sortOrder": 9
+            "isHero": false,
+            "sortOrder": 13
+      },
+      {
+            "id": "nahi_tattoo_vid_3",
+            "title": "Reel · Sesión Grabado Clásico en Espalda",
+            "badge": "Cara B · Proceso en Vivo",
+            "category": "tattoo",
+            "description": "Nahi tatuando en vivo una pieza de gran formato con líneas de grabado clásico sobre espalda.",
+            "imageUrl": "fotos/igexport-De-jsVethEQ.mp4?v=3",
+            "mediaType": "video",
+            "isFeatured": true,
+            "isHero": false,
+            "sortOrder": 14
       },
       {
             "id": "nahi_tattoo_4",
@@ -1780,7 +1840,19 @@
             "mediaType": "image",
             "isFeatured": true,
             "isHero": false,
-            "sortOrder": 10
+            "sortOrder": 15
+      },
+      {
+            "id": "nahi_tattoo_vid_4",
+            "title": "Reel · Delicate Mini Tattoos & Ornamental",
+            "badge": "Cara B · Video Mini Tattoos",
+            "category": "tattoo",
+            "description": "Tatuajes ornamentales simétricos y micro-caligrafía delicada en empeine y tobillo.",
+            "imageUrl": "fotos/igexport-Dd2I_0qAa9o.mp4?v=3",
+            "mediaType": "video",
+            "isFeatured": true,
+            "isHero": false,
+            "sortOrder": 16
       },
       {
             "id": "nahi_tattoo_5",
@@ -1792,7 +1864,7 @@
             "mediaType": "image",
             "isFeatured": true,
             "isHero": false,
-            "sortOrder": 11
+            "sortOrder": 17
       }
 ];
     }

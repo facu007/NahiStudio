@@ -8,7 +8,7 @@
   <meta name="description"
     content="Nahi Ciamprone — NAHI STUDIO. Dos formas de expresión, una misma esencia: Nail Art de autor y Tattoo Art artesanal en Espacio Muna.">
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script src="supabase-client.js?v=20261131"></script>
+  <script src="supabase-client.js?v=20261132"></script>
   <script id="tailwind-config">
     /** @type {import('tailwindcss').Config} */
     globalThis.tailwind = globalThis.tailwind || {};
@@ -621,62 +621,52 @@
           </div>
         </section>
 
-        <!-- Turnos exclusivos de la Cara A (Nail Art) -->
+        <!-- Reserva unificada de la Cara A (Nail Art) conectada al Turnero Oficial -->
         <section id="turnos-activos" class="border-b border-outline-variant bg-surface-container-low">
           <div class="max-w-7xl mx-auto px-page-margin py-section">
             <div
               class="atelier-card bg-surface-container border border-outline-variant p-7 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              <div class="lg:col-span-5 space-y-3">
-                <span class="side-tag text-secondary block">Agenda de Nail Art</span>
-                <h3 class="side-display-title text-3xl sm:text-4xl text-on-surface">Reservá tu cita de uñas</h3>
+              <div class="lg:col-span-6 space-y-3">
+                <span class="side-tag text-secondary block">Agenda Oficial de Nail Art</span>
+                <h3 class="side-display-title text-3xl sm:text-4xl text-on-surface">Reservá tu turno de uñas online</h3>
                 <p class="text-sm text-on-surface-variant leading-relaxed">
-                  Elegí el servicio que querés realizarte y tu fecha preferida para coordinar por WhatsApp, o seleccioná
-                  tu horario directamente en el calendario online.
+                  Todas las reservas se realizan a través de nuestro Turnero Online unificado: elegís el tratamiento, el día y horario disponible en tiempo real y confirmás tu lugar adjuntando la seña del 20%.
                 </p>
-                <div class="pt-2">
-                  <a href="turnos.html?side=nails"
-                    class="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider text-accent font-semibold hover:underline">
-                    <span class="material-symbols-outlined text-base">calendar_month</span>
-                    <span>Ver horarios libres en el Turnero Online →</span>
-                  </a>
-                </div>
+                <ul class="text-xs text-on-surface-variant space-y-1.5 pt-1">
+                  <li class="flex items-center gap-2"><span class="text-accent">✦</span><span>Disponibilidad real actualizada al instante</span></li>
+                  <li class="flex items-center gap-2"><span class="text-accent">✦</span><span>Confirmación con seña del 20% por transferencia</span></li>
+                  <li class="flex items-center gap-2"><span class="text-accent">✦</span><span>Panel personal para consultar o reprogramar tus citas</span></li>
+                </ul>
               </div>
 
-              <form id="nail-booking-form" class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
-                <label class="flex flex-col gap-1.5">
-                  <span class="text-xs uppercase tracking-wider text-on-surface-variant">Tu Nombre</span>
-                  <input id="nail-client-name" type="text" required placeholder="Cómo te llamás"
-                    class="atelier-card w-full bg-surface border border-outline-variant px-4 py-3 text-sm text-on-surface focus:border-primary focus:ring-0">
-                </label>
+              <form id="nail-booking-form" class="lg:col-span-6 bg-surface border border-outline-variant p-6 sm:p-7 flex flex-col gap-4">
+                <div class="border-b border-outline-variant pb-3">
+                  <span class="side-tag text-secondary block">Paso 1 · Preselección Rápida</span>
+                  <h4 class="side-display-title text-2xl text-on-surface">Elegí tu servicio y continuá al calendario</h4>
+                </div>
 
                 <label class="flex flex-col gap-1.5">
                   <span class="text-xs uppercase tracking-wider text-on-surface-variant">Servicio de Nail Art</span>
                   <select id="nail-service-select"
-                    class="atelier-card w-full bg-surface border border-outline-variant px-4 py-3 text-sm text-on-surface focus:border-primary focus:ring-0">
+                    class="atelier-card w-full bg-surface-container border border-outline-variant px-4 py-3 text-sm text-on-surface focus:border-primary focus:ring-0">
                   </select>
                 </label>
 
                 <label class="flex flex-col gap-1.5">
-                  <span class="text-xs uppercase tracking-wider text-on-surface-variant">Fecha deseada</span>
+                  <span class="text-xs uppercase tracking-wider text-on-surface-variant">Fecha preferida (opcional)</span>
                   <input id="nail-date-input" type="date"
-                    class="atelier-card w-full bg-surface border border-outline-variant px-4 py-3 text-sm text-on-surface focus:border-primary focus:ring-0">
+                    class="atelier-card w-full bg-surface-container border border-outline-variant px-4 py-3 text-sm text-on-surface focus:border-primary focus:ring-0">
                 </label>
 
-                <label class="flex flex-col gap-1.5">
-                  <span class="text-xs uppercase tracking-wider text-on-surface-variant">Idea o acabado
-                    (opcional)</span>
-                  <input id="nail-notes-input" type="text" placeholder="Ej. French rojo, relieve 3D, kapping..."
-                    class="atelier-card w-full bg-surface border border-outline-variant px-4 py-3 text-sm text-on-surface focus:border-primary focus:ring-0">
-                </label>
-
-                <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-4 pt-2">
-                  <span id="nail-booking-feedback" class="text-xs text-outline italic">La reserva se coordina
-                    directamente con Nahi.</span>
+                <div class="pt-2 flex flex-col gap-2.5">
                   <button type="submit"
-                    class="atelier-btn inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-primary text-on-primary text-xs uppercase tracking-widest font-semibold hover:bg-accent hover:text-on-accent shadow-md">
-                    <span>Solicitar Turno de Uñas</span>
-                    <span class="material-symbols-outlined text-base">arrow_outward</span>
+                    class="atelier-btn w-full inline-flex items-center justify-center gap-2 px-8 py-4 bg-primary text-on-primary text-xs uppercase tracking-widest font-semibold hover:bg-accent hover:text-on-accent shadow-md">
+                    <span class="material-symbols-outlined text-base">calendar_month</span>
+                    <span>Continuar al Turnero Online (Horario y Seña)</span>
                   </button>
+                  <span id="nail-booking-feedback" class="text-[11px] text-outline text-center">
+                    Se abrirá el turnero oficial para elegir tu horario disponible.
+                  </span>
                 </div>
               </form>
             </div>
@@ -767,16 +757,15 @@
                   </p>
                 </div>
 
-                <div class="p-4 bg-surface border border-outline-variant space-y-2">
-                  <span class="side-tag text-secondary block">Agenda Directa</span>
-                  <p class="text-xs text-on-surface-variant">
-                    Si ya conversaste tu diseño con Nahi, podés elegir día y horario directamente en el calendario del
-                    estudio:
+                <div class="p-5 bg-surface border border-outline-variant space-y-3">
+                  <span class="side-tag text-accent block">Reserva Oficial con Horario y Seña</span>
+                  <p class="text-xs text-on-surface-variant leading-relaxed">
+                    Para reservar directamente tu sesión de Tattoo (Fine Line, Flash Book o Blackwork) con fecha, horario y seña del 20%, ingresá al Turnero Online unificado:
                   </p>
                   <a href="turnos.html?side=tattoo"
-                    class="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider text-accent font-semibold hover:underline pt-1">
+                    class="atelier-btn w-full inline-flex items-center justify-center gap-2 py-3 px-4 bg-accent text-on-accent text-xs uppercase tracking-wider font-semibold hover:bg-primary hover:text-on-primary shadow">
                     <span class="material-symbols-outlined text-sm">calendar_month</span>
-                    <span>Abrir Calendario de Sesiones Tattoo →</span>
+                    <span>Reservar Turno Tattoo en el Turnero →</span>
                   </a>
                 </div>
               </div>
@@ -1031,16 +1020,22 @@
       coinAngleY: 0,
       allPhotos: [
         { "id": "nahi_nail_1", "title": "Crimson French & Tattoo", "badge": "Cara A · Nail Art de Autor", "category": "nails", "description": "Almendradas con french rojo carmesí profundo en diálogo con tatuaje ornamental de muñeca.", "imageUrl": "fotos/imgi_25_539976307_17854872333514079_3988514524600607766_n.webp?v=2", "mediaType": "image", "isFeatured": true, "isHero": true, "sortOrder": 1 },
-        { "id": "nahi_nail_2", "title": "Sculpted 3D & Perlas", "badge": "Cara A · Relieve Escultórico", "category": "nails", "description": "Diseño escultórico con volumen metálico dorado, perlas y detalles marinos sobre base lechosa.", "imageUrl": "fotos/imgi_22_504060229_17842497063514079_4107614235171648365_n.webp?v=2", "mediaType": "image", "isFeatured": true, "isHero": true, "sortOrder": 2 },
-        { "id": "nahi_nail_3", "title": "Reflective Obsidian Glitter", "badge": "Cara A · Destello Reflectivo", "category": "nails", "description": "Glitter reflectivo oscuro con destellos plateados en forma almendra.", "imageUrl": "fotos/imgi_6_928715819_1678752167229555_3258636658814047340_n.jpg?v=2", "mediaType": "image", "isFeatured": true, "isHero": true, "sortOrder": 3 },
-        { "id": "nahi_nail_4", "title": "Chrome Animal Print Coffin", "badge": "Cara A · Estructura Coffin", "category": "nails", "description": "Base metálica champagne con diseño animal print en negro intenso sobre estructura coffin.", "imageUrl": "fotos/imgi_9_857436431_17930539812514079_2849828327181330972_n.jpg?v=2", "mediaType": "image", "isFeatured": true, "isHero": false, "sortOrder": 4 },
-        { "id": "nahi_nail_5", "title": "Editorial French & Red", "badge": "Cara A · French Clásico", "category": "nails", "description": "French clásico reinterpretado con líneas orgánicas y acento rojo carmesí.", "imageUrl": "fotos/imgi_31_628792993_17875531770514079_7101006345959160330_n.webp?v=2", "mediaType": "image", "isFeatured": true, "isHero": false, "sortOrder": 5 },
-        { "id": "nahi_nail_6", "title": "Gothic Chrome & Studs", "badge": "Cara A · Nail Art de Autor", "category": "nails", "description": "Nail art negro profundo con lettering gótico, tachas metálicas y líneas cromadas.", "imageUrl": "fotos/imgi_13_861911954_1131761712629862_1954115592653772609_n.jpg?v=2", "mediaType": "image", "isFeatured": true, "isHero": false, "sortOrder": 6 },
-        { "id": "nahi_tattoo_1", "title": "Cupido Blackwork & Puntillismo", "badge": "Cara B · Blackwork", "category": "tattoo", "description": "Cupido clásico en clave blackwork con sombreado de arrastre y puntillismo de alta definición.", "imageUrl": "fotos/imgi_28_771909433_18096793385269189_6790519837572543665_n.jpg?v=2", "mediaType": "image", "isFeatured": true, "isHero": true, "sortOrder": 7 },
-        { "id": "nahi_tattoo_2", "title": "León Oriental Fu Dog & Geometría", "badge": "Cara B · Proyecto a Medida", "category": "tattoo", "description": "Pieza de pecho a gran escala: guardián oriental con líneas sólidas y esfera de geometría sagrada.", "imageUrl": "fotos/imgi_18_831313350_18104431136269189_151488612152529768_n.jpg?v=2", "mediaType": "image", "isFeatured": true, "isHero": true, "sortOrder": 8 },
-        { "id": "nahi_tattoo_3", "title": "Lettering Distorsión — Viejo Karma", "badge": "Cara B · Lettering", "category": "tattoo", "description": "Tipografía experimental con efecto onda y firma caligráfica en tinta negra intensa.", "imageUrl": "fotos/imgi_11_902024821_18111104054269189_4890881016085880301_n.jpg?v=2", "mediaType": "image", "isFeatured": true, "isHero": true, "sortOrder": 9 },
-        { "id": "nahi_tattoo_4", "title": "Fine Line & Caligrafía Infinito", "badge": "Cara B · Fine Line", "category": "tattoo", "description": "Trazo fino caligráfico con destellos astrales, micro-luna y línea ornamental.", "imageUrl": "fotos/imgi_15_846504117_18106174985269189_2305949659410720467_n.jpg?v=2", "mediaType": "image", "isFeatured": true, "isHero": false, "sortOrder": 10 },
-        { "id": "nahi_tattoo_5", "title": "Femme Spots — Botánico Ornamental", "badge": "Cara B · Botánico", "category": "tattoo", "description": "Diseño botánico simétrico de trazo delicado adaptado a la anatomía del esternón.", "imageUrl": "fotos/imgi_10_832478316_1138317815289557_8357992302156346057_n.jpg?v=2", "mediaType": "image", "isFeatured": true, "isHero": false, "sortOrder": 11 }
+        { "id": "nahi_nail_vid_1", "title": "Reel · Transición Animal Print & Chrome", "badge": "Cara A · Video en Atelier", "category": "nails", "description": "Transición en cámara de preparación de estructura coffin a diseño animal print sobre base champagne metálica.", "imageUrl": "fotos/igexport-DfYbk6ptM3G.mp4?v=3", "mediaType": "video", "isFeatured": true, "isHero": true, "sortOrder": 2 },
+        { "id": "nahi_nail_2", "title": "Sculpted 3D & Perlas", "badge": "Cara A · Relieve Escultórico", "category": "nails", "description": "Diseño escultórico con volumen metálico dorado, perlas y detalles marinos sobre base lechosa.", "imageUrl": "fotos/imgi_22_504060229_17842497063514079_4107614235171648365_n.webp?v=2", "mediaType": "image", "isFeatured": true, "isHero": true, "sortOrder": 3 },
+        { "id": "nahi_nail_vid_2", "title": "Reel · Gothic Chrome & Tachas en Movimiento", "badge": "Cara A · Video en Vivo", "category": "nails", "description": "Detalle en movimiento del set negro profundo con lettering gótico a mano alzada, cruces cromadas y tachas metálicas.", "imageUrl": "fotos/igexport-De0QjOPN0VR.mp4?v=3", "mediaType": "video", "isFeatured": true, "isHero": false, "sortOrder": 4 },
+        { "id": "nahi_nail_3", "title": "Reflective Obsidian Glitter", "badge": "Cara A · Destello Reflectivo", "category": "nails", "description": "Glitter reflectivo oscuro con destellos plateados en forma almendra.", "imageUrl": "fotos/imgi_6_928715819_1678752167229555_3258636658814047340_n.jpg?v=2", "mediaType": "image", "isFeatured": true, "isHero": false, "sortOrder": 5 },
+        { "id": "nahi_nail_4", "title": "Chrome Animal Print Coffin", "badge": "Cara A · Estructura Coffin", "category": "nails", "description": "Base metálica champagne con diseño animal print en negro intenso sobre estructura coffin.", "imageUrl": "fotos/imgi_9_857436431_17930539812514079_2849828327181330972_n.jpg?v=2", "mediaType": "image", "isFeatured": true, "isHero": false, "sortOrder": 6 },
+        { "id": "nahi_nail_5", "title": "Editorial French & Red", "badge": "Cara A · French Clásico", "category": "nails", "description": "French clásico reinterpretado con líneas orgánicas y acento rojo carmesí.", "imageUrl": "fotos/imgi_31_628792993_17875531770514079_7101006345959160330_n.webp?v=2", "mediaType": "image", "isFeatured": true, "isHero": false, "sortOrder": 7 },
+        { "id": "nahi_nail_6", "title": "Gothic Chrome & Studs", "badge": "Cara A · Nail Art de Autor", "category": "nails", "description": "Nail art negro profundo con lettering gótico, tachas metálicas y líneas cromadas.", "imageUrl": "fotos/imgi_13_861911954_1131761712629862_1954115592653772609_n.jpg?v=2", "mediaType": "image", "isFeatured": true, "isHero": false, "sortOrder": 8 },
+        { "id": "nahi_tattoo_1", "title": "Cupido Blackwork & Puntillismo", "badge": "Cara B · Blackwork", "category": "tattoo", "description": "Cupido clásico en clave blackwork con sombreado de arrastre y puntillismo de alta definición.", "imageUrl": "fotos/imgi_28_771909433_18096793385269189_6790519837572543665_n.jpg?v=2", "mediaType": "image", "isFeatured": true, "isHero": true, "sortOrder": 9 },
+        { "id": "nahi_tattoo_vid_1", "title": "Reel · Sesión Blackwork & Puntillismo en Vivo", "badge": "Cara B · Video de Estudio", "category": "tattoo", "description": "Proceso de tatuaje en estudio: máquina rotativa, sombreado de arrastre y acabado en piel.", "imageUrl": "fotos/igexport-Dc1nPj0sBE7.mp4?v=3", "mediaType": "video", "isFeatured": true, "isHero": true, "sortOrder": 10 },
+        { "id": "nahi_tattoo_2", "title": "León Oriental Fu Dog & Geometría", "badge": "Cara B · Proyecto a Medida", "category": "tattoo", "description": "Pieza de pecho a gran escala: guardián oriental con líneas sólidas y esfera de geometría sagrada.", "imageUrl": "fotos/imgi_18_831313350_18104431136269189_151488612152529768_n.jpg?v=2", "mediaType": "image", "isFeatured": true, "isHero": true, "sortOrder": 11 },
+        { "id": "nahi_tattoo_vid_2", "title": "Reel · Femme Spots & Fine Line Collection", "badge": "Cara B · Video Fine Line", "category": "tattoo", "description": "Recorrido en video por diseños delicados de trazo fino: botánico en esternón, micro-lettering y coquette bow.", "imageUrl": "fotos/igexport-Dd7r8REtC7P.mp4?v=3", "mediaType": "video", "isFeatured": true, "isHero": false, "sortOrder": 12 },
+        { "id": "nahi_tattoo_3", "title": "Lettering Distorsión — Viejo Karma", "badge": "Cara B · Lettering", "category": "tattoo", "description": "Tipografía experimental con efecto onda y firma caligráfica en tinta negra intensa.", "imageUrl": "fotos/imgi_11_902024821_18111104054269189_4890881016085880301_n.jpg?v=2", "mediaType": "image", "isFeatured": true, "isHero": false, "sortOrder": 13 },
+        { "id": "nahi_tattoo_vid_3", "title": "Reel · Sesión Grabado Clásico en Espalda", "badge": "Cara B · Proceso en Vivo", "category": "tattoo", "description": "Nahi tatuando en vivo una pieza de gran formato con líneas de grabado clásico sobre espalda.", "imageUrl": "fotos/igexport-De-jsVethEQ.mp4?v=3", "mediaType": "video", "isFeatured": true, "isHero": false, "sortOrder": 14 },
+        { "id": "nahi_tattoo_4", "title": "Fine Line & Caligrafía Infinito", "badge": "Cara B · Fine Line", "category": "tattoo", "description": "Trazo fino caligráfico con destellos astrales, micro-luna y línea ornamental.", "imageUrl": "fotos/imgi_15_846504117_18106174985269189_2305949659410720467_n.jpg?v=2", "mediaType": "image", "isFeatured": true, "isHero": false, "sortOrder": 15 },
+        { "id": "nahi_tattoo_vid_4", "title": "Reel · Delicate Mini Tattoos & Ornamental", "badge": "Cara B · Video Mini Tattoos", "category": "tattoo", "description": "Tatuajes ornamentales simétricos y micro-caligrafía delicada en empeine y tobillo.", "imageUrl": "fotos/igexport-Dd2I_0qAa9o.mp4?v=3", "mediaType": "video", "isFeatured": true, "isHero": false, "sortOrder": 16 },
+        { "id": "nahi_tattoo_5", "title": "Femme Spots — Botánico Ornamental", "badge": "Cara B · Botánico", "category": "tattoo", "description": "Diseño botánico simétrico de trazo delicado adaptado a la anatomía del esternón.", "imageUrl": "fotos/imgi_10_832478316_1138317815289557_8357992302156346057_n.jpg?v=2", "mediaType": "image", "isFeatured": true, "isHero": false, "sortOrder": 17 }
       ],
       allServices: [],
       siteContent: null
@@ -1631,38 +1626,22 @@
       closeModal();
     });
 
-    // Formulario de Turno Nail Art (Cara A) -> Registra en Admin + Abre WhatsApp
-    document.getElementById('nail-booking-form')?.addEventListener('submit', async (e) => {
+    // Selector de Reserva Nail Art (Cara A) -> Redirige al Turnero Oficial Unificado (turnos.html)
+    document.getElementById('nail-booking-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
-      const clientName = document.getElementById('nail-client-name')?.value.trim() || 'Clienta';
       const serviceSelect = document.getElementById('nail-service-select');
-      const service = serviceSelect ? serviceSelect.value : 'Nail Art';
-      const date = document.getElementById('nail-date-input')?.value || new Date().toISOString().slice(0, 10);
-      const notes = document.getElementById('nail-notes-input')?.value.trim() || '';
+      const rawService = serviceSelect ? serviceSelect.value : '';
+      const serviceName = rawService.split(' (')[0].trim();
+      const date = document.getElementById('nail-date-input')?.value || '';
 
-      if (window.MicaBackend && window.MicaBackend.turnos) {
-        try {
-          await window.MicaBackend.turnos.createAppointment({
-            service: { id: '22222222-2222-2222-2222-222222222201', name: service, price: 25000 },
-            serviceId: '22222222-2222-2222-2222-222222222201',
-            date,
-            time: '14:00',
-            price: 25000,
-            name: clientName,
-            phone: 'WhatsApp',
-            notes: `Solicitud Nail Art | ${notes}`
-          });
-        } catch (_) { }
-      }
-
-      const msg = `Hola Nahi! Quiero reservar un turno de NAIL ART.\n• Nombre: ${clientName}\n• Servicio: ${service}\n• Fecha deseada: ${date}${notes ? `\n• Idea/Notas: ${notes}` : ''}`;
-      const fb = document.getElementById('nail-booking-feedback');
-      if (fb) fb.textContent = 'Abriendo WhatsApp con tu solicitud...';
-      window.open(buildWhatsAppUrl(msg), '_blank', 'noopener,noreferrer');
+      const params = new URLSearchParams({ side: 'nails' });
+      if (serviceName) params.set('service', serviceName);
+      if (date) params.set('date', date);
+      window.location.href = `turnos.html?${params.toString()}`;
     });
 
-    // Formulario de Consulta Tattoo Art (Cara B) -> Registra en Admin + Abre WhatsApp
-    document.getElementById('tattoo-consultation-form')?.addEventListener('submit', async (e) => {
+    // Formulario de Cotización Tattoo Art (Cara B) -> Envía consulta de presupuesto por WhatsApp (la reserva de turno se hace en turnos.html)
+    document.getElementById('tattoo-consultation-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = document.getElementById('tattoo-name').value.trim();
       const contact = document.getElementById('tattoo-contact').value.trim();
@@ -1672,24 +1651,8 @@
       const refFile = document.getElementById('tattoo-ref').files[0];
       const refNote = refFile ? `Sí (${refFile.name} — la adjunto en este chat)` : 'No';
 
-      if (window.MicaBackend && window.MicaBackend.turnos) {
-        try {
-          const todayIso = new Date().toISOString().slice(0, 10);
-          await window.MicaBackend.turnos.createAppointment({
-            service: { id: '22222222-2222-2222-2222-222222222206', name: `Tattoo (${zone} · ${size})`, price: 35000 },
-            serviceId: '22222222-2222-2222-2222-222222222206',
-            date: todayIso,
-            time: '16:00',
-            price: 35000,
-            name,
-            phone: contact,
-            notes: `Zona: ${zone} | Tamaño: ${size} | Idea: ${idea}`
-          });
-        } catch (_) { }
-      }
-
-      const msg = `Hola Nahi! Te envío una consulta de TATTOO ART:\n• Nombre: ${name}\n• Contacto: ${contact}\n• Zona: ${zone}\n• Tamaño aprox: ${size}\n• Idea: ${idea}\n• Referencia: ${refNote}`;
-      document.getElementById('tattoo-form-status').textContent = 'Abriendo WhatsApp con tu ficha...';
+      const msg = `Hola Nahi! Te envío una consulta para cotizar un TATTOO ART:\n• Nombre: ${name}\n• Contacto: ${contact}\n• Zona: ${zone}\n• Tamaño aprox: ${size}\n• Idea: ${idea}\n• Referencia: ${refNote}`;
+      document.getElementById('tattoo-form-status').textContent = 'Abriendo WhatsApp con tu consulta...';
       window.open(buildWhatsAppUrl(msg), '_blank', 'noopener,noreferrer');
     });
 
