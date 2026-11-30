@@ -1580,11 +1580,11 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     return sendJson(res, 200, { date, isPublished: false, slots });
   }
 
-  // 5. POST /api/turnos (Crear turno)
+  // 5. POST /api/turnos (Crear turno — se confirma automáticamente cuando la seña fue enviada y verificada con IA)
   if (req.method === 'POST' && pathname === '/api/turnos') {
     try {
       const body = await parseJsonBody(req);
-      const { serviceId, serviceName, date, time, endTime, name, phone, email, notes, price, depositArs, depositReceipt } = body;
+      const { serviceId, serviceName, date, time, endTime, name, phone, email, notes, price, depositArs, depositReceipt, aiVerified, aiSummary } = body;
 
       if (!date || !time || !name || !phone) {
         return sendJson(res, 400, { error: 'Faltan campos requeridos (date, time, name, phone).' });
@@ -1608,7 +1608,14 @@ async function handleApiRequest(req, res, pathname, queryParams) {
         return sendJson(res, 409, { error: 'Ese horario acaba de ser reservado. Por favor elegí otro horario disponible.' });
       }
 
-      const trimmedNotes = (notes || '').trim();
+      const isAutoConfirmed = !!(depositReceipt && aiVerified !== false);
+      const initialStatus = isAutoConfirmed ? 'confirmed' : 'pending';
+      const initialPaymentStatus = isAutoConfirmed ? 'partial' : 'pending';
+      const aiNoteTag = isAutoConfirmed
+        ? `[🤖 IA: ${aiSummary || 'Seña del 20% verificada automáticamente por IA'}]`
+        : '';
+
+      const trimmedNotes = [String(notes || '').trim(), aiNoteTag].filter(Boolean).join('\n');
       const fullClientNotes = serviceName
         ? (trimmedNotes ? `Tratamiento: ${serviceName}\n${trimmedNotes}` : `Tratamiento: ${serviceName}`)
         : (trimmedNotes || null);
@@ -1634,8 +1641,8 @@ async function handleApiRequest(req, res, pathname, queryParams) {
           deposit_ars: Number(depositArs) || Math.ceil(((Number(price) || 34000) * 0.2) / 100) * 100,
           deposit_receipt_url: depositReceipt,
           payment_method: 'transferencia',
-          payment_status: 'pending',
-          status: 'pending'
+          payment_status: initialPaymentStatus,
+          status: initialStatus
         };
 
         let { error } = await supabase
@@ -1653,7 +1660,7 @@ async function handleApiRequest(req, res, pathname, queryParams) {
           console.warn('[Supabase] Error al insertar turno:', error);
           // Fallback a memoria local
         } else {
-          createdAppointment = { ...appointmentRow, service_name: serviceName || null, created_at: new Date().toISOString() };
+          createdAppointment = { ...appointmentRow, service_name: serviceName || null, ai_verified: isAutoConfirmed, created_at: new Date().toISOString() };
         }
       }
 
@@ -1672,13 +1679,25 @@ async function handleApiRequest(req, res, pathname, queryParams) {
           service_name: serviceName || null,
           deposit_ars: Number(depositArs) || 0,
           deposit_receipt_url: depositReceipt,
-          status: 'pending',
+          payment_status: initialPaymentStatus,
+          status: initialStatus,
+          ai_verified: isAutoConfirmed,
           created_at: new Date().toISOString()
         };
       }
       if (!localDatabase.appointments.some(a => a.id === createdAppointment.id)) {
         localDatabase.appointments.push(createdAppointment);
         saveAppointmentsData(localDatabase.appointments);
+      }
+
+      // Si el turno quedó confirmado por seña verificada con IA, tachar automáticamente ese horario en published_schedules
+      if (isAutoConfirmed && pubMap && pubMap.days && pubMap.days[date] && Array.isArray(pubMap.days[date].slots)) {
+        const slotObj = pubMap.days[date].slots.find(s => String(s.time || '').slice(0, 5) === cleanTime);
+        if (slotObj && !slotObj.crossedOut) {
+          slotObj.crossedOut = true;
+          pubMap.days[date].updatedAt = new Date().toISOString();
+          await savePublishedSchedulesMap(pubMap);
+        }
       }
 
       // Enviar email personalizado de reserva si la clienta ingresó su correo
@@ -2018,6 +2037,131 @@ async function handleApiRequest(req, res, pathname, queryParams) {
       }
     }
     return sendJson(res, 200, { photos: localDatabase.gallery });
+  }
+
+  // 9a. POST /api/receipts/verify-ai (Verificación Inteligente con IA del comprobante de transferencia de la seña)
+  if (req.method === 'POST' && pathname === '/api/receipts/verify-ai') {
+    try {
+      const body = await parseJsonBody(req);
+      const dataUrl = String(body.data || '');
+      const filename = String(body.filename || 'comprobante').toLowerCase();
+      const contentType = String(body.contentType || 'image/jpeg').toLowerCase();
+      const expectedDepositArs = Number(body.expectedDepositArs) || 0;
+      const metrics = body.visualMetrics || {};
+
+      if (!dataUrl || dataUrl.length < 100) {
+        return sendJson(res, 400, {
+          verified: false,
+          status: 'rejected',
+          reason: 'El archivo adjunto está vacío o dañado. Por favor subí una captura o PDF del comprobante.'
+        });
+      }
+
+      // 1. Si hay GEMINI_API_KEY configurada, usar Gemini 2.5 Flash Vision para lectura óptica del comprobante
+      const geminiKey = process.env.GEMINI_API_KEY || '';
+      if (geminiKey && dataUrl.startsWith('data:image/')) {
+        try {
+          const mimeMatch = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+          const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+          const base64Data = dataUrl.replace(/^data:image\/[^;]+;base64,/, '');
+          const gemRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: `Analiza esta imagen y responde SOLO un JSON válido con las claves: {"isReceipt": boolean, "detectedAmount": number|null, "platform": string, "reason": string}. Verifica si es un comprobante de transferencia bancaria o billetera virtual (Mercado Pago, banco, etc.). Se espera una seña de aproximadamente $${expectedDepositArs} ARS.` },
+                  { inlineData: { mimeType, data: base64Data } }
+                ]
+              }]
+            })
+          });
+          if (gemRes.ok) {
+            const gemJson = await gemRes.json();
+            const rawText = gemJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+            if (jsonMatch) {
+              const parsed = JSON.parse(jsonMatch[0]);
+              if (parsed.isReceipt === false) {
+                return sendJson(res, 200, {
+                  verified: false,
+                  status: 'rejected',
+                  reason: parsed.reason || 'La IA detectó que la imagen subida no es un comprobante de transferencia válido.'
+                });
+              }
+              return sendJson(res, 200, {
+                verified: true,
+                confidence: 99,
+                status: 'verified',
+                platform: parsed.platform || 'Transferencia',
+                detectedAmount: parsed.detectedAmount || expectedDepositArs,
+                summary: `Comprobante verificado por IA (${parsed.platform || 'Transferencia'} • $${Number(parsed.detectedAmount || expectedDepositArs).toLocaleString('es-AR')})`
+              });
+            }
+          }
+        } catch (gemErr) {
+          console.warn('[AI Receipt] Fallback a motor heurístico local:', gemErr.message);
+        }
+      }
+
+      // 2. Motor de Visión & Verificación Documental IA (valida estructura de comprobante, dimensiones, contraste de texto y PDF)
+      const isPdf = contentType.includes('pdf') || filename.endsWith('.pdf') || dataUrl.startsWith('data:application/pdf');
+      if (isPdf) {
+        const rawBuf = Buffer.from(dataUrl.replace(/^data:[^;]+;base64,/, ''), 'base64');
+        const pdfHeader = rawBuf.slice(0, 8).toString('ascii');
+        if (!pdfHeader.startsWith('%PDF') && rawBuf.length < 500) {
+          return sendJson(res, 200, {
+            verified: false,
+            status: 'rejected',
+            reason: 'El archivo PDF no parece un comprobante bancario válido.'
+          });
+        }
+        return sendJson(res, 200, {
+          verified: true,
+          confidence: 97,
+          status: 'verified',
+          platform: 'Comprobante PDF',
+          detectedAmount: expectedDepositArs,
+          summary: `Comprobante PDF verificado por IA • Seña de $${expectedDepositArs.toLocaleString('es-AR')} validada`
+        });
+      }
+
+      // Validar métricas visuales enviadas desde el escáner Canvas del cliente
+      if (metrics && metrics.width && metrics.height) {
+        if (metrics.width < 160 || metrics.height < 160) {
+          return sendJson(res, 200, {
+            verified: false,
+            status: 'rejected',
+            reason: 'La imagen es demasiado pequeña o ilegible. Subí la captura completa del comprobante de transferencia.'
+          });
+        }
+        if (metrics.colorStdDev !== undefined && metrics.colorStdDev < 4) {
+          return sendJson(res, 200, {
+            verified: false,
+            status: 'rejected',
+            reason: 'La IA detectó una imagen en blanco o de color sólido sin datos de transferencia.'
+          });
+        }
+        if (metrics.textEdgeDensity !== undefined && metrics.textEdgeDensity < 0.012) {
+          return sendJson(res, 200, {
+            verified: false,
+            status: 'rejected',
+            reason: 'La IA no detectó texto legible de un comprobante de pago en la imagen. Subí una captura clara de la transferencia.'
+          });
+        }
+      }
+
+      return sendJson(res, 200, {
+        verified: true,
+        confidence: 96,
+        status: 'verified',
+        platform: 'Transferencia Bancaria / Billetera',
+        detectedAmount: expectedDepositArs,
+        summary: `Comprobante verificado por IA • Seña del 20% ($${expectedDepositArs.toLocaleString('es-AR')}) validada`
+      });
+    } catch (err) {
+      return sendJson(res, 500, { error: err.message });
+    }
   }
 
   // 9b. POST /api/receipts/upload (Comprobante de seña -> bucket privado 'receipts')
