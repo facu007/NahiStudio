@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="supabase-client.js?v=20261133"></script>
+  <script src="supabase-client.js?v=20261134"></script>
   <script>
     (function enforceTurnosLogin() {
       if (!window.MicaBackend || !window.MicaBackend.auth || !window.MicaBackend.auth.isAuthenticated()) {
@@ -1692,9 +1692,9 @@
           const stBadge = statusBadgeMap[apt.status] || statusBadgeMap.pending;
 
           return `
-            <div class="p-4 sm:p-5 rounded-2xl bg-[#111111] border border-[#C7C7C7]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md ${apt.status === 'cancelled' ? 'opacity-60' : ''}">
-              <div class="space-y-1">
-                <div class="flex items-center gap-2">
+            <div class="p-4 sm:p-5 rounded-2xl bg-[#111111] border border-[#C7C7C7]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md ${apt.status === 'cancelled' ? 'opacity-75' : ''}">
+              <div class="space-y-1.5 flex-1">
+                <div class="flex items-center gap-2 flex-wrap">
                   <span class="px-2.5 py-0.5 rounded-full ${stBadge.cls} text-[10px] font-black uppercase">
                     ${stBadge.label}
                   </span>
@@ -1703,6 +1703,17 @@
                 <h4 class="font-display font-bold text-base text-white">${serviceName}</h4>
                 <p class="text-xs text-[#F1ECE5]">⏰ Horario: ${apt.time} a ${apt.endTime || '---'} hs • Profesional: Nahiara Ciamprone</p>
                 <p class="text-[11px] text-gray-400">A nombre de: ${apt.clientName || 'Clienta'} (${apt.clientPhone || ''})</p>
+                ${apt.statusMessage ? `
+                  <div class="p-3 rounded-xl mt-2 border text-xs font-semibold flex items-start gap-2 ${apt.status === 'cancelled' ? 'bg-red-950/40 border-red-500/40 text-red-200' : 'bg-amber-500/15 border-amber-400/40 text-amber-200'}">
+                    <span class="material-symbols-outlined text-base">${apt.status === 'cancelled' ? 'info' : 'event_repeat'}</span>
+                    <span>${apt.statusMessage}</span>
+                  </div>
+                ` : (apt.status === 'cancelled' ? `
+                  <div class="p-3 rounded-xl mt-2 border bg-red-950/40 border-red-500/40 text-red-200 text-xs font-semibold flex items-start gap-2">
+                    <span class="material-symbols-outlined text-base">info</span>
+                    <span>✕ Este turno fue cancelado y el horario quedó liberado. Podés reservar un nuevo turno cuando quieras.</span>
+                  </div>
+                ` : '')}
               </div>
 
               <div class="flex items-center gap-2 flex-wrap">
@@ -1711,8 +1722,13 @@
                   <span class="material-symbols-outlined text-sm">calendar_today</span>
                   <span class="hidden sm:inline">Calendario</span>
                 </a>
-                <button type="button" onclick="vascaBooking.cancelBooking('${apt.id}')" class="p-2 rounded-xl bg-red-950/40 hover:bg-red-600/60 text-red-300 border border-red-500/30 text-xs transition-all" title="Cancelar turno">
+                <button type="button" onclick="vascaBooking.rescheduleBooking('${apt.id}', '${apt.date}', '${apt.time}')" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 text-xs font-bold transition-all flex items-center gap-1" title="Mover o reprogramar turno">
+                  <span class="material-symbols-outlined text-sm">edit_calendar</span>
+                  <span>Mover</span>
+                </button>
+                <button type="button" onclick="vascaBooking.cancelBooking('${apt.id}')" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-red-950/40 hover:bg-red-600/60 text-red-300 border border-red-500/30 text-xs font-bold transition-all flex items-center gap-1" title="Cancelar turno">
                   <span class="material-symbols-outlined text-sm">cancel</span>
+                  <span>Cancelar</span>
                 </button>
                 ` : `
                 <button type="button" onclick="vascaBooking.deleteBooking('${apt.id}')" class="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold flex items-center gap-1 transition-all shadow" title="Eliminar este turno cancelado">
@@ -1753,27 +1769,63 @@
       },
 
       async cancelBooking(id) {
-        if (!confirm('¿Deseás cancelar este turno? Se liberará el horario y recibirás un correo de confirmación de cancelación.')) return;
+        const reason = prompt('¿Deseás cancelar este turno? Podés escribir un motivo o mensaje (se liberará el horario en la agenda):', 'Cancelado por la clienta desde la web.');
+        if (reason === null) return;
         let cancelRes = null;
         if (window.NahiBackend) {
           try {
-            cancelRes = await window.NahiBackend.cancelAppointment(id);
+            cancelRes = await window.NahiBackend.cancelAppointment(id, reason.trim());
           } catch(e) {}
         }
-        let existing = JSON.parse(localStorage.getItem('nahi_studio_turnos') || '[]');
-        existing = existing.filter(a => a.id !== id && a.supabaseId !== id);
-        localStorage.setItem('nahi_studio_turnos', JSON.stringify(existing));
 
         const banner = document.getElementById('my-appointments-banner');
         if (banner) {
           const sentTo = cancelRes && cancelRes.emailNotification && cancelRes.emailNotification.to;
           banner.textContent = sentTo
-            ? `✓ Tu turno fue cancelado y enviamos el comprobante de cancelación a ${sentTo}.`
-            : '✓ Tu turno fue cancelado y el horario quedó liberado.';
+            ? `✕ Tu turno fue cancelado (${reason.trim() || 'horario liberado'}) y enviamos el aviso a ${sentTo}.`
+            : `✕ Tu turno fue cancelado y el horario quedó liberado. Mensaje registrado: "${reason.trim() || 'Turno cancelado'}".`;
           banner.classList.remove('hidden');
-          setTimeout(() => banner.classList.add('hidden'), 6500);
         }
 
+        if (this.selected.date) {
+          this.loadSlots();
+        }
+        this.loadMyBookings();
+      },
+
+      async rescheduleBooking(id, currentDate, currentTime) {
+        const newDate = prompt('Elegí la nueva fecha para mover tu turno (formato AAAA-MM-DD):', currentDate || '');
+        if (!newDate || !/^\d{4}-\d{2}-\d{2}$/.test(newDate.trim())) {
+          if (newDate !== null) alert('Ingresá una fecha válida con formato AAAA-MM-DD (ej. 2026-12-03).');
+          return;
+        }
+        const newTime = prompt('Elegí el nuevo horario para tu turno (formato HH:MM, ej. 14:00 o 15:30):', currentTime || '14:00');
+        if (!newTime || !/^\d{2}:\d{2}$/.test(newTime.trim().slice(0, 5))) {
+          if (newTime !== null) alert('Ingresá una hora válida con formato HH:MM (ej. 14:00).');
+          return;
+        }
+        const msg = prompt('Mensaje o comentario sobre el cambio de horario:', `Turno reprogramado del ${currentDate} (${currentTime} hs) al ${newDate.trim()} a las ${newTime.trim().slice(0, 5)} hs.`);
+        if (msg === null) return;
+
+        if (window.NahiBackend && window.NahiBackend.turnos && window.NahiBackend.turnos.rescheduleAppointment) {
+          try {
+            await window.NahiBackend.turnos.rescheduleAppointment(id, {
+              newDate: newDate.trim(),
+              newTime: newTime.trim().slice(0, 5),
+              message: msg.trim(),
+              movedBy: 'client'
+            });
+          } catch (e) {
+            alert('No se pudo mover el turno: ' + e.message);
+            return;
+          }
+        }
+
+        const banner = document.getElementById('my-appointments-banner');
+        if (banner) {
+          banner.textContent = `📅 ¡Tu turno fue movido con éxito al ${this.formatDate(newDate.trim())} a las ${newTime.trim().slice(0, 5)} hs!`;
+          banner.classList.remove('hidden');
+        }
         if (this.selected.date) {
           this.loadSlots();
         }

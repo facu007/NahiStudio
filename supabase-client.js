@@ -167,12 +167,14 @@
         createAppointment: this.createAppointment.bind(this),
         getMyAppointments: this.getMyAppointments.bind(this),
         cancelAppointment: this.cancelAppointment.bind(this),
+        rescheduleAppointment: this.rescheduleAppointment.bind(this),
         deleteAppointment: this.deleteAppointment.bind(this),
         deleteCancelledAppointments: this.deleteCancelledAppointments.bind(this)
       };
       this.admin = {
         getAppointments: this.getAdminAppointments.bind(this),
         updateAppointmentStatus: this.updateAppointmentStatus.bind(this),
+        rescheduleAppointment: this.rescheduleAppointment.bind(this),
         deleteAppointment: this.deleteAppointment.bind(this),
         deleteCancelledAppointments: this.deleteCancelledAppointments.bind(this),
         getBackendStatus: this.getBackendStatus.bind(this),
@@ -1280,6 +1282,7 @@
                     clientName: row.client_name || row.name,
                     clientPhone: row.client_phone || row.phone,
                     clientNotes: rawNotes,
+                    statusMessage: row.internal_notes || row.statusMessage || '',
                     professional: 'Nahiara Ciamprone',
                     service: {
                       name: resolvedSvcName,
@@ -1321,6 +1324,7 @@
                     clientName: row.client_name,
                     clientPhone: row.client_phone,
                     clientNotes: rawNotes,
+                    statusMessage: row.internal_notes || '',
                     professional: 'Nahiara Ciamprone',
                     service: {
                       name: resolvedSvcName,
@@ -1338,28 +1342,37 @@
       return localTurnos;
     }
 
-    async cancelAppointment(appointmentId) {
+    async cancelAppointment(appointmentId, reason = '') {
       await this.init();
 
-      // Actualizar en localStorage y resolver el ID real en Supabase si se pasó el ID local
+      const cancelMsg = reason
+        ? `[✕ Turno Cancelado]: ${reason}`
+        : '[✕ Turno Cancelado]: Tu turno fue cancelado y el horario quedó liberado en la agenda.';
+
+      // Actualizar en localStorage conservando el turno con su mensaje de cancelación
       const turnos = this.getStoredTurnos();
       const found = turnos.find(t => t.id === appointmentId || t.supabaseId === appointmentId);
       const targetId = (found && found.supabaseId) ? found.supabaseId : appointmentId;
       if (found) {
         found.status = 'cancelled';
+        found.statusMessage = cancelMsg;
         localStorage.setItem(STORAGE_KEYS.LOCAL_TURNOS, JSON.stringify(turnos));
       }
 
-      // 1. Cancelar mediante servidor backend /api/turnos/:id (dispara email personalizado de cancelación)
+      // 1. Cancelar mediante servidor backend /api/turnos/:id
       try {
         const apiRes = await this._apiFetch(`/api/turnos/${encodeURIComponent(targetId)}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: 'cancelled', cancelledBy: 'client' })
+          body: JSON.stringify({ status: 'cancelled', cancelledBy: 'client', cancelReason: reason })
         });
         if (apiRes && apiRes.ok) {
           const data = await apiRes.json().catch(() => ({}));
-          return { success: true, emailNotification: data.emailNotification || null };
+          return {
+            success: true,
+            statusMessage: data.statusMessage || cancelMsg,
+            emailNotification: data.emailNotification || null
+          };
         }
       } catch (e) {}
 
@@ -1373,14 +1386,82 @@
               Authorization: `Bearer ${this._getAuthBearer()}`,
               'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ status: 'cancelled' })
+            body: JSON.stringify({ status: 'cancelled', internal_notes: cancelMsg })
           });
         } catch (e) {
           console.warn('Error cancelling on Supabase:', e);
         }
       }
 
-      return true;
+      return { success: true, statusMessage: cancelMsg };
+    }
+
+    async rescheduleAppointment(appointmentId, { newDate, newTime, newEndTime, message = '', movedBy = 'admin' } = {}) {
+      await this.init();
+      if (!newDate || !newTime) {
+        throw new Error('Debés elegir la nueva fecha y el nuevo horario.');
+      }
+
+      const cleanTime = String(newTime).slice(0, 5);
+      const cleanEnd = newEndTime ? String(newEndTime).slice(0, 5) : '';
+      const moveMsg = `[📅 Turno Movido al ${newDate} a las ${cleanTime} hs]: ${message || `Tu turno fue reprogramado para el día ${newDate} a las ${cleanTime} hs.`}`;
+
+      const turnos = this.getStoredTurnos();
+      const found = turnos.find(t => t.id === appointmentId || t.supabaseId === appointmentId);
+      const targetId = (found && found.supabaseId) ? found.supabaseId : appointmentId;
+      if (found) {
+        found.date = newDate;
+        found.time = cleanTime;
+        if (cleanEnd) found.endTime = cleanEnd;
+        found.status = 'confirmed';
+        found.statusMessage = moveMsg;
+        localStorage.setItem(STORAGE_KEYS.LOCAL_TURNOS, JSON.stringify(turnos));
+      }
+
+      try {
+        const apiRes = await this._apiFetch(`/api/turnos/${encodeURIComponent(targetId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            status: 'confirmed',
+            newDate,
+            newTime: cleanTime,
+            newEndTime: cleanEnd || undefined,
+            statusMessage: message,
+            movedBy
+          })
+        });
+        if (apiRes && apiRes.ok) {
+          const data = await apiRes.json().catch(() => ({}));
+          return {
+            success: true,
+            appointment: data.appointment || found,
+            statusMessage: data.statusMessage || moveMsg
+          };
+        }
+      } catch (e) {}
+
+      if (this.config.isConfigured) {
+        try {
+          await fetch(`${this.config.supabaseUrl}/rest/v1/appointments?id=eq.${encodeURIComponent(targetId)}`, {
+            method: 'PATCH',
+            headers: {
+              apikey: this.config.supabaseAnonKey,
+              Authorization: `Bearer ${this._getAuthBearer()}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              status: 'confirmed',
+              appointment_date: newDate,
+              start_time: `${cleanTime}:00`,
+              ...(cleanEnd ? { end_time: `${cleanEnd}:00` } : {}),
+              internal_notes: moveMsg
+            })
+          });
+        } catch (e) {}
+      }
+
+      return { success: true, appointment: found, statusMessage: moveMsg };
     }
 
     // =========================================================================
@@ -1417,6 +1498,7 @@
                   service: { name: svcName },
                   clientNotes: rawNotes,
                   notes: rawNotes,
+                  statusMessage: r.internal_notes || r.statusMessage || '',
                   depositArs: Number(r.deposit_ars) || 0,
                   depositReceipt: r.deposit_receipt_url || null,
                   paymentStatus: r.payment_status || 'pending',
@@ -1457,6 +1539,7 @@
                 status: r.status,
                 clientNotes: r.client_notes,
                 notes: r.client_notes,
+                statusMessage: r.internal_notes || '',
                 depositArs: Number(r.deposit_ars) || 0,
                 depositReceipt: r.deposit_receipt_url || null,
                 paymentStatus: r.payment_status || 'pending',
@@ -1490,6 +1573,11 @@
       const t = turnos.find(x => x.id === appointmentId || x.supabaseId === appointmentId);
       if (t) {
         t.status = newStatus;
+        if (options.cancelReason) {
+          t.statusMessage = newStatus === 'cancelled'
+            ? `[✕ Turno Cancelado]: ${options.cancelReason}`
+            : options.cancelReason;
+        }
         localStorage.setItem(STORAGE_KEYS.LOCAL_TURNOS, JSON.stringify(turnos));
       }
 

@@ -1765,22 +1765,32 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     return sendJson(res, 200, { appointments: combined, count: combined.length });
   }
 
-  // 7. PATCH /api/turnos/:id (Actualizar estado de turno + enviar email personalizado al cancelar)
+  // 7. PATCH /api/turnos/:id (Actualizar estado, cancelar o mover/reprogramar turno con mensaje de aviso)
   if (req.method === 'PATCH' && pathname.startsWith('/api/turnos/')) {
-    const id = pathname.replace('/api/turnos/', '');
+    const id = decodeURIComponent(pathname.replace('/api/turnos/', ''));
     try {
       const body = await parseJsonBody(req);
-      const newStatus = body.status;
-      const cancelReason = body.cancelReason || '';
-      const cancelledBy = body.cancelledBy || 'client';
+      const newStatus = body.status || 'confirmed';
+      const newDate = body.newDate ? String(body.newDate).trim() : null;
+      const newTime = body.newTime ? String(body.newTime).trim().slice(0, 5) : null;
+      const newEndTime = body.newEndTime ? String(body.newEndTime).trim().slice(0, 5) : null;
+      const isReschedule = !!(newDate && newTime);
+      const cancelReason = body.cancelReason || body.statusMessage || '';
+      const cancelledBy = body.cancelledBy || body.movedBy || 'admin';
       const reqOrigin = req.headers.origin || `http://${req.headers.host || `localhost:${port}`}`;
 
-      if (!newStatus) {
-        return sendJson(res, 400, { error: 'Se requiere el campo status.' });
-      }
+      const formattedMsg = isReschedule
+        ? `[📅 Turno Movido al ${newDate} a las ${newTime} hs]: ${cancelReason || `Tu turno fue reprogramado para el ${newDate} a las ${newTime} hs.`}`
+        : (newStatus === 'cancelled'
+          ? `[✕ Turno Cancelado]: ${cancelReason || 'Este turno fue cancelado y el horario quedó liberado.'}`
+          : (cancelReason || ''));
+
+      let prevDate = null;
+      let prevTime = null;
+      let updatedRecord = null;
+      let emailNotification = { skipped: true };
 
       if (supabase) {
-        // Leer estado previo y datos completos (incluyendo nombre del servicio) antes de actualizar
         let prevRow = null;
         try {
           const prevRes = await supabase
@@ -1788,23 +1798,41 @@ async function handleApiRequest(req, res, pathname, queryParams) {
             .select('*, services(name)')
             .eq('id', id)
             .maybeSingle();
-          if (prevRes.data) prevRow = prevRes.data;
+          if (prevRes.data) {
+            prevRow = prevRes.data;
+            prevDate = prevRow.appointment_date;
+            prevTime = String(prevRow.start_time || '').slice(0, 5);
+          }
         } catch (e) {}
+
+        const updatePayload = {
+          status: newStatus,
+          ...(newStatus === 'confirmed' ? { payment_status: 'partial' } : {}),
+          ...(isReschedule ? {
+            appointment_date: newDate,
+            start_time: newTime.length === 5 ? `${newTime}:00` : newTime,
+            ...(newEndTime ? { end_time: `${newEndTime}:00` } : {})
+          } : {}),
+          ...(formattedMsg ? { internal_notes: formattedMsg } : {})
+        };
 
         let { data, error } = await supabase
           .from('appointments')
-          .update({
-            status: newStatus,
-            ...(newStatus === 'confirmed' ? { payment_status: 'partial' } : {}),
-            ...(newStatus === 'cancelled' && cancelReason ? { internal_notes: cancelReason } : {})
-          })
+          .update(updatePayload)
           .eq('id', id)
           .select('*, services(name)');
 
         if (error) {
+          const fallbackPayload = {
+            status: newStatus,
+            ...(isReschedule ? {
+              appointment_date: newDate,
+              start_time: newTime.length === 5 ? `${newTime}:00` : newTime
+            } : {})
+          };
           const fallbackUpd = await supabase
             .from('appointments')
-            .update({ status: newStatus })
+            .update(fallbackPayload)
             .eq('id', id)
             .select('*');
           data = fallbackUpd.data;
@@ -1812,37 +1840,84 @@ async function handleApiRequest(req, res, pathname, queryParams) {
         }
 
         if (!error && data && data.length > 0) {
-          const updatedRow = data[0];
-          let emailNotification = { skipped: true };
-          if (newStatus === 'cancelled' && (!prevRow || prevRow.status !== 'cancelled') && updatedRow.client_email) {
+          updatedRecord = { ...data[0], internal_notes: formattedMsg || data[0].internal_notes || '' };
+          if (newStatus === 'cancelled' && (!prevRow || prevRow.status !== 'cancelled') && updatedRecord.client_email) {
             emailNotification = await mailer.sendAppointmentEmail({
               supabase,
               type: 'cancellation',
-              appointment: updatedRow,
+              appointment: updatedRecord,
               baseUrl: reqOrigin,
-              extra: { cancelReason, cancelledBy }
+              extra: { cancelReason: formattedMsg, cancelledBy }
             });
           }
-          return sendJson(res, 200, { success: true, appointment: updatedRow, emailNotification });
         }
       }
 
-      const found = localDatabase.appointments.find(a => a.id === id);
+      const found = localDatabase.appointments.find(a => a.id === id || a.supabaseId === id);
       if (found) {
+        if (!prevDate) prevDate = found.appointment_date || found.date;
+        if (!prevTime) prevTime = String(found.start_time || found.time || '').slice(0, 5);
         const wasCancelled = found.status === 'cancelled';
         found.status = newStatus;
-        saveAppointmentsData(localDatabase.appointments);
-        let emailNotification = { skipped: true };
-        if (newStatus === 'cancelled' && !wasCancelled && found.client_email) {
-          emailNotification = await mailer.sendAppointmentEmail({
-            supabase,
-            type: 'cancellation',
-            appointment: found,
-            baseUrl: reqOrigin,
-            extra: { cancelReason, cancelledBy }
-          });
+        if (isReschedule) {
+          found.appointment_date = newDate;
+          found.date = newDate;
+          found.start_time = newTime;
+          found.time = newTime;
+          if (newEndTime) {
+            found.end_time = newEndTime;
+            found.endTime = newEndTime;
+          }
         }
-        return sendJson(res, 200, { success: true, appointment: found, emailNotification });
+        if (formattedMsg) {
+          found.internal_notes = formattedMsg;
+          found.statusMessage = formattedMsg;
+        }
+        saveAppointmentsData(localDatabase.appointments);
+        if (!updatedRecord) {
+          updatedRecord = found;
+          if (newStatus === 'cancelled' && !wasCancelled && found.client_email) {
+            emailNotification = await mailer.sendAppointmentEmail({
+              supabase,
+              type: 'cancellation',
+              appointment: found,
+              baseUrl: reqOrigin,
+              extra: { cancelReason: formattedMsg, cancelledBy }
+            });
+          }
+        }
+      }
+
+      // Actualizar disponibilidad de horarios publicados (liberar horario anterior si se canceló o se movió, y ocupar el nuevo si se movió)
+      try {
+        const pubMap = await getPublishedSchedulesMap();
+        let pubChanged = false;
+        if ((newStatus === 'cancelled' || isReschedule) && prevDate && prevTime && pubMap.days && pubMap.days[prevDate]) {
+          const oldSlot = (pubMap.days[prevDate].slots || []).find(s => String(s.time || '').slice(0, 5) === prevTime);
+          if (oldSlot && oldSlot.crossedOut) {
+            oldSlot.crossedOut = false;
+            pubChanged = true;
+          }
+        }
+        if (isReschedule && newDate && newTime && pubMap.days && pubMap.days[newDate]) {
+          const targetSlot = (pubMap.days[newDate].slots || []).find(s => String(s.time || '').slice(0, 5) === newTime);
+          if (targetSlot && !targetSlot.crossedOut) {
+            targetSlot.crossedOut = true;
+            pubChanged = true;
+          }
+        }
+        if (pubChanged) {
+          await savePublishedSchedulesMap(pubMap);
+        }
+      } catch (_) {}
+
+      if (updatedRecord) {
+        return sendJson(res, 200, {
+          success: true,
+          appointment: updatedRecord,
+          statusMessage: formattedMsg,
+          emailNotification
+        });
       }
 
       return sendJson(res, 404, { error: 'Turno no encontrado.' });
