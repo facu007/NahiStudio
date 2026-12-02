@@ -3,6 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
 const mailer = require('./mailer');
 
@@ -1091,14 +1092,223 @@ function parseJsonBody(req) {
   });
 }
 
-function sendJson(res, statusCode, data) {
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains'
+};
+
+// =========================================================================
+// MÓDULO DE SEGURIDAD: HASHING SCRYPT, TOKENS HMAC-SHA256 Y RATE LIMITING
+// =========================================================================
+function getAuthSecret() {
+  if (process.env.AUTH_SECRET && process.env.AUTH_SECRET.length >= 16) {
+    return process.env.AUTH_SECRET;
+  }
+  const seed = `nahi-studio-auth-hmac-v2::${SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY || 'local-fallback-key'}::${process.env.ADMIN_PASSWORD || 'NahiStudio2026'}`;
+  return crypto.createHash('sha256').update(seed).digest('hex');
+}
+
+function hashPassword(plainPassword) {
+  const pwd = String(plainPassword || '');
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(pwd, salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+function isHashedPassword(value) {
+  return typeof value === 'string' && value.startsWith('scrypt$') && value.split('$').length === 3;
+}
+
+function verifyPassword(plainPassword, storedValue) {
+  const pwd = String(plainPassword || '');
+  const stored = String(storedValue || '');
+  if (!pwd || !stored) return false;
+  if (isHashedPassword(stored)) {
+    const [, salt, keyHex] = stored.split('$');
+    try {
+      const derived = crypto.scryptSync(pwd, salt, 64);
+      const expected = Buffer.from(keyHex, 'hex');
+      if (derived.length !== expected.length) return false;
+      return crypto.timingSafeEqual(derived, expected);
+    } catch (_) {
+      return false;
+    }
+  }
+  // Migración compatible si existía una contraseña en texto plano previa
+  const a = Buffer.from(pwd, 'utf-8');
+  const b = Buffer.from(stored, 'utf-8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function b64UrlEncode(input) {
+  return Buffer.from(typeof input === 'string' ? input : JSON.stringify(input), 'utf-8')
+    .toString('base64')
+    .replace(/=/g, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
+}
+
+function b64UrlDecode(str) {
+  const norm = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+  const pad = norm.padEnd(norm.length + (4 - (norm.length % 4)) % 4, '=');
+  return Buffer.from(pad, 'base64').toString('utf-8');
+}
+
+function signSessionToken(user, ttlSeconds = 60 * 60 * 24 * 7) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const header = { alg: 'HS256', typ: 'JWT' };
+  const payload = {
+    iss: 'nahi-studio',
+    sub: String(user.id || ''),
+    email: String(user.email || '').toLowerCase(),
+    name: String(user.name || ''),
+    phone: String(user.phone || ''),
+    role: user.role === 'admin' ? 'admin' : 'client',
+    iat: nowSec,
+    exp: nowSec + ttlSeconds
+  };
+  const body = `${b64UrlEncode(header)}.${b64UrlEncode(payload)}`;
+  const sig = crypto.createHmac('sha256', getAuthSecret())
+    .update(body)
+    .digest('base64')
+    .replace(/=/g, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
+  return `${body}.${sig}`;
+}
+
+function verifySignedToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const [h, p, sig] = parts;
+    const expectedSig = crypto.createHmac('sha256', getAuthSecret())
+      .update(`${h}.${p}`)
+      .digest('base64')
+      .replace(/=/g, '')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_');
+    const sigBuf = Buffer.from(sig, 'utf-8');
+    const expBuf = Buffer.from(expectedSig, 'utf-8');
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return null;
+    }
+    const payload = JSON.parse(b64UrlDecode(p));
+    if (!payload || payload.iss !== 'nahi-studio') return null;
+    if (!payload.exp || payload.exp * 1000 <= Date.now()) return null;
+    return {
+      id: payload.sub,
+      email: payload.email,
+      name: payload.name,
+      phone: payload.phone || '',
+      role: payload.role === 'admin' ? 'admin' : 'client',
+      exp: payload.exp
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+async function getAuthSession(req) {
+  const authHeader = String(req.headers.authorization || '').trim();
+  if (!authHeader.toLowerCase().startsWith('bearer ')) return null;
+  const token = authHeader.slice(7).trim();
+  if (!token) return null;
+
+  // 1. Verificar JWT firmado por Nahi Studio (HMAC-SHA256)
+  const localSession = verifySignedToken(token);
+  if (localSession) return localSession;
+
+  // 2. Fallback: verificar si es un JWT legítimo emitido por Supabase Auth
+  if (supabase && token.split('.').length === 3) {
+    try {
+      const { data, error } = await supabase.auth.getUser(token);
+      if (!error && data && data.user && data.user.email) {
+        const em = data.user.email.toLowerCase();
+        const role = data.user.app_metadata?.role === 'admin' ? 'admin' : 'client';
+        return {
+          id: data.user.id,
+          email: em,
+          name: data.user.user_metadata?.full_name || em.split('@')[0],
+          phone: data.user.user_metadata?.phone || '',
+          role
+        };
+      }
+    } catch (_) {}
+  }
+  return null;
+}
+
+// Rate limiter anti fuerza bruta (ventana deslizante de 15 minutos)
+const authRateMap = new Map();
+function getClientIp(req) {
+  const xff = req.headers['x-forwarded-for'];
+  if (xff) return String(xff).split(',')[0].trim();
+  return req.socket?.remoteAddress || 'unknown';
+}
+function checkAuthRateLimit(key, maxAttempts = 8, windowMs = 15 * 60 * 1000) {
+  const now = Date.now();
+  const entry = authRateMap.get(key);
+  if (!entry || now > entry.resetAt) {
+    return { allowed: true, remaining: maxAttempts };
+  }
+  if (entry.count >= maxAttempts) {
+    const minsLeft = Math.max(1, Math.ceil((entry.resetAt - now) / 60000));
+    return { allowed: false, minsLeft };
+  }
+  return { allowed: true, remaining: maxAttempts - entry.count };
+}
+function recordAuthFailure(key, windowMs = 15 * 60 * 1000) {
+  const now = Date.now();
+  const entry = authRateMap.get(key);
+  if (!entry || now > entry.resetAt) {
+    authRateMap.set(key, { count: 1, resetAt: now + windowMs });
+  } else {
+    entry.count += 1;
+  }
+}
+function clearAuthFailures(key) {
+  authRateMap.delete(key);
+}
+
+function sendJson(res, statusCode, data, extraHeaders = {}) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, apikey'
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, apikey',
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
+    ...SECURITY_HEADERS,
+    ...extraHeaders
   });
   res.end(JSON.stringify(data));
+}
+
+async function requireAuth(req, res) {
+  const session = await getAuthSession(req);
+  if (!session) {
+    sendJson(res, 401, { error: 'Sesión requerida o vencida. Por favor iniciá sesión nuevamente.' });
+    return null;
+  }
+  return session;
+}
+
+async function requireAdmin(req, res) {
+  const session = await getAuthSession(req);
+  if (!session) {
+    sendJson(res, 401, { error: 'Autenticación de administradora requerida.' });
+    return null;
+  }
+  if (session.role !== 'admin') {
+    sendJson(res, 403, { error: 'Acceso denegado: esta acción requiere permisos de Administradora.' });
+    return null;
+  }
+  return session;
 }
 
 // Router API
@@ -1108,7 +1318,8 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, apikey'
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, apikey',
+      ...SECURITY_HEADERS
     });
     res.end();
     return;
@@ -1137,7 +1348,7 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     });
   }
 
-  // 2a. AUTENTICACIÓN DE ADMIN Y CLIENTAS (/api/auth/login, /api/auth/register, /api/auth/admin-password)
+  // 2a. AUTENTICACIÓN SEGURA (SCRYPT + HMAC-SHA256 JWT + RATE LIMITING)
   const AUTH_STORE_FILE = path.join(dir, 'users-data.json');
   const TMP_AUTH_STORE_FILE = path.join(os.tmpdir(), 'nahi-users-data.json');
   async function loadAuthStore() {
@@ -1148,7 +1359,7 @@ async function handleApiRequest(req, res, pathname, queryParams) {
         email: process.env.ADMIN_EMAIL && process.env.ADMIN_EMAIL !== 'micaela@lashart.com'
           ? process.env.ADMIN_EMAIL
           : 'admin@nahistudio.com',
-        password: process.env.ADMIN_PASSWORD || 'NahiStudio2026',
+        password: hashPassword(process.env.ADMIN_PASSWORD || 'NahiStudio2026'),
         role: 'admin'
       },
       users: []
@@ -1194,9 +1405,39 @@ async function handleApiRequest(req, res, pathname, queryParams) {
         }
       } catch (_) {}
     }
+
+    // Auto-migrar cualquier contraseña en texto plano previa a hash scrypt
+    let needsResave = false;
+    if (localStore.admin && localStore.admin.password && !isHashedPassword(localStore.admin.password)) {
+      localStore.admin.password = hashPassword(localStore.admin.password);
+      needsResave = true;
+    }
+    if (Array.isArray(localStore.users)) {
+      localStore.users.forEach(u => {
+        if (u && u.password && !isHashedPassword(u.password)) {
+          u.password = hashPassword(u.password);
+          needsResave = true;
+        }
+      });
+    }
+    if (needsResave) {
+      await saveAuthStore(localStore).catch(() => {});
+    }
+
     return localStore;
   }
   async function saveAuthStore(store) {
+    // Garantizar que nunca se persista una contraseña sin hash scrypt
+    if (store && store.admin && store.admin.password && !isHashedPassword(store.admin.password)) {
+      store.admin.password = hashPassword(store.admin.password);
+    }
+    if (store && Array.isArray(store.users)) {
+      store.users.forEach(u => {
+        if (u && u.password && !isHashedPassword(u.password)) {
+          u.password = hashPassword(u.password);
+        }
+      });
+    }
     try {
       const target = process.env.VERCEL ? TMP_AUTH_STORE_FILE : AUTH_STORE_FILE;
       fs.writeFileSync(target, JSON.stringify(store, null, 2), 'utf-8');
@@ -1210,10 +1451,19 @@ async function handleApiRequest(req, res, pathname, queryParams) {
         await supabase.from('settings').upsert({
           key: 'auth_store',
           value: store,
-          description: 'Cuentas registradas y credenciales de administración'
+          description: 'Cuentas registradas y credenciales cifradas con scrypt'
         }, { onConflict: 'key' });
       } catch (_) {}
     }
+  }
+
+  // GET /api/auth/verify (Validar firma criptográfica del token activo)
+  if (req.method === 'GET' && pathname === '/api/auth/verify') {
+    const session = await getAuthSession(req);
+    if (!session) {
+      return sendJson(res, 401, { authenticated: false, error: 'Token inválido o expirado.' });
+    }
+    return sendJson(res, 200, { authenticated: true, user: session });
   }
 
   if (req.method === 'POST' && pathname === '/api/auth/login') {
@@ -1224,11 +1474,22 @@ async function handleApiRequest(req, res, pathname, queryParams) {
       if (!email || !password) {
         return sendJson(res, 400, { error: 'Por favor ingresá tu email y contraseña.' });
       }
+
+      const rateKey = `login:${getClientIp(req)}:${email}`;
+      const rate = checkAuthRateLimit(rateKey, 8, 15 * 60 * 1000);
+      if (!rate.allowed) {
+        return sendJson(res, 429, {
+          error: `Demasiados intentos fallidos. Por seguridad esperá ${rate.minsLeft} minuto(s) e intentá nuevamente.`
+        });
+      }
+
       const store = await loadAuthStore();
       if (email === String(store.admin.email || '').toLowerCase()) {
-        if (password !== store.admin.password) {
-          return sendJson(res, 401, { error: 'Contraseña de administrador incorrecta.' });
+        if (!verifyPassword(password, store.admin.password)) {
+          recordAuthFailure(rateKey);
+          return sendJson(res, 401, { error: 'Email o contraseña incorrectos.' });
         }
+        clearAuthFailures(rateKey);
         const adminUser = {
           id: store.admin.id || 'admin_nahi',
           name: store.admin.name || 'Nahiara Ciamprone',
@@ -1237,21 +1498,24 @@ async function handleApiRequest(req, res, pathname, queryParams) {
         };
         return sendJson(res, 200, {
           success: true,
-          token: 'nahi_admin_token_' + Date.now(),
+          token: signSessionToken(adminUser),
           user: adminUser
         });
       }
 
       const found = store.users.find(u => String(u.email || '').toLowerCase() === email);
       if (!found) {
-        return sendJson(res, 404, {
-          error: 'No encontramos una cuenta con ese email. Por favor registrate en la pestaña "Registrarse".',
-          code: 'USER_NOT_FOUND'
+        recordAuthFailure(rateKey);
+        return sendJson(res, 401, {
+          error: 'Email o contraseña incorrectos. Si todavía no tenés cuenta, registrate en la pestaña "Registrarse".',
+          code: 'INVALID_CREDENTIALS'
         });
       }
-      if (found.password !== password) {
-        return sendJson(res, 401, { error: 'Contraseña incorrecta.' });
+      if (!verifyPassword(password, found.password)) {
+        recordAuthFailure(rateKey);
+        return sendJson(res, 401, { error: 'Email o contraseña incorrectos.' });
       }
+      clearAuthFailures(rateKey);
       const clientUser = {
         id: found.id,
         name: found.name,
@@ -1261,7 +1525,7 @@ async function handleApiRequest(req, res, pathname, queryParams) {
       };
       return sendJson(res, 200, {
         success: true,
-        token: 'nahi_client_token_' + found.id + '_' + Date.now(),
+        token: signSessionToken(clientUser),
         user: clientUser
       });
     } catch (err) {
@@ -1271,32 +1535,42 @@ async function handleApiRequest(req, res, pathname, queryParams) {
 
   if (req.method === 'POST' && pathname === '/api/auth/register') {
     try {
+      const rateKey = `register:${getClientIp(req)}`;
+      const rate = checkAuthRateLimit(rateKey, 12, 30 * 60 * 1000);
+      if (!rate.allowed) {
+        return sendJson(res, 429, { error: 'Demasiados registros recientes desde esta conexión. Esperá unos minutos.' });
+      }
+
       const body = await parseJsonBody(req);
-      const name = String(body.name || '').trim();
-      const phone = String(body.phone || '').trim();
-      const email = String(body.email || '').trim().toLowerCase();
+      const name = String(body.name || '').trim().slice(0, 120);
+      const phone = String(body.phone || '').trim().slice(0, 40);
+      const email = String(body.email || '').trim().toLowerCase().slice(0, 160);
       const password = String(body.password || '');
 
       if (!name || !email || !password) {
         return sendJson(res, 400, { error: 'Completá nombre, email y contraseña.' });
       }
-      if (password.length < 4) {
-        return sendJson(res, 400, { error: 'La contraseña debe tener al menos 4 caracteres.' });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return sendJson(res, 400, { error: 'Ingresá un correo electrónico válido.' });
+      }
+      if (password.length < 6) {
+        return sendJson(res, 400, { error: 'Por seguridad, la contraseña debe tener al menos 6 caracteres.' });
       }
       const store = await loadAuthStore();
       if (email === String(store.admin.email || '').toLowerCase()) {
-        return sendJson(res, 409, { error: 'Ese correo pertenece a la administración. Iniciá sesión con tu contraseña.' });
+        return sendJson(res, 409, { error: 'Ya existe una cuenta registrada con ese correo. Iniciá sesión.' });
       }
       const existing = store.users.find(u => String(u.email || '').toLowerCase() === email);
       if (existing) {
         return sendJson(res, 409, { error: 'Ya existe una cuenta con este correo. Podés iniciar sesión.' });
       }
+      recordAuthFailure(rateKey, 30 * 60 * 1000);
       const newUser = {
-        id: 'usr_' + Date.now(),
+        id: 'usr_' + crypto.randomUUID(),
         name,
         phone,
         email,
-        password,
+        password: hashPassword(password),
         role: 'client',
         createdAt: new Date().toISOString()
       };
@@ -1312,7 +1586,7 @@ async function handleApiRequest(req, res, pathname, queryParams) {
       };
       return sendJson(res, 201, {
         success: true,
-        token: 'nahi_client_token_' + newUser.id + '_' + Date.now(),
+        token: signSessionToken(sessionUser),
         user: sessionUser
       });
     } catch (err) {
@@ -1321,6 +1595,8 @@ async function handleApiRequest(req, res, pathname, queryParams) {
   }
 
   if ((req.method === 'PUT' || req.method === 'POST') && pathname === '/api/auth/admin-password') {
+    const adminSession = await requireAdmin(req, res);
+    if (!adminSession) return;
     try {
       const body = await parseJsonBody(req);
       const currentPassword = String(body.currentPassword || '');
@@ -1328,34 +1604,37 @@ async function handleApiRequest(req, res, pathname, queryParams) {
       const newEmail = String(body.newEmail || '').trim().toLowerCase();
 
       const store = await loadAuthStore();
-      if (currentPassword !== store.admin.password) {
+      if (!verifyPassword(currentPassword, store.admin.password)) {
         return sendJson(res, 401, { error: 'La contraseña actual no es correcta.' });
       }
-      if (!newPassword || newPassword.length < 4) {
-        return sendJson(res, 400, { error: 'La nueva contraseña debe tener al menos 4 caracteres.' });
+      if (!newPassword || newPassword.length < 6) {
+        return sendJson(res, 400, { error: 'La nueva contraseña debe tener al menos 6 caracteres.' });
       }
-      store.admin.password = newPassword;
-      if (newEmail && newEmail.includes('@')) {
+      store.admin.password = hashPassword(newPassword);
+      if (newEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
         store.admin.email = newEmail;
       }
       await saveAuthStore(store);
 
+      const updatedUser = {
+        id: store.admin.id,
+        name: store.admin.name,
+        email: store.admin.email,
+        role: 'admin'
+      };
       return sendJson(res, 200, {
         success: true,
-        user: {
-          id: store.admin.id,
-          name: store.admin.name,
-          email: store.admin.email,
-          role: 'admin'
-        }
+        token: signSessionToken(updatedUser),
+        user: updatedUser
       });
     } catch (err) {
       return sendJson(res, 500, { error: err.message });
     }
   }
 
-  // 2a-extra. Endpoints de Gestión del Backend (/api/admin/backend-status, /api/admin/supabase-config, /api/admin/sql-schema)
+  // 2a-extra. Endpoints de Gestión del Backend (PROTEGIDOS SOLO PARA ADMIN)
   if (req.method === 'GET' && pathname === '/api/admin/backend-status') {
+    if (!(await requireAdmin(req, res))) return;
     const authStore = await loadAuthStore();
     const content = await getSiteContentFull();
     const pubMap = await getPublishedSchedulesMap();
@@ -1366,6 +1645,12 @@ async function handleApiRequest(req, res, pathname, queryParams) {
       supabaseConnected: !!supabase,
       supabaseUrl: SUPABASE_URL || '',
       adminEmail: authStore.admin.email,
+      security: {
+        passwordHashing: 'scrypt + salt',
+        sessionTokens: 'HMAC-SHA256 JWT',
+        rateLimiting: true,
+        rbacProtected: true
+      },
       stats: {
         users: authStore.users.length,
         appointments: localDatabase.appointments.length,
@@ -1377,6 +1662,7 @@ async function handleApiRequest(req, res, pathname, queryParams) {
   }
 
   if (req.method === 'POST' && pathname === '/api/admin/supabase-config') {
+    if (!(await requireAdmin(req, res))) return;
     try {
       const body = await parseJsonBody(req);
       const url = String(body.supabaseUrl || '').trim().replace(/\/+$/, '');
@@ -1413,6 +1699,7 @@ async function handleApiRequest(req, res, pathname, queryParams) {
   }
 
   if (req.method === 'GET' && pathname === '/api/admin/sql-schema') {
+    if (!(await requireAdmin(req, res))) return;
     try {
       const sqlFile = path.join(dir, 'supabase-schema.sql');
       const sql = fs.existsSync(sqlFile) ? fs.readFileSync(sqlFile, 'utf-8') : '';
@@ -1451,6 +1738,7 @@ async function handleApiRequest(req, res, pathname, queryParams) {
   }
 
   if ((req.method === 'PUT' || req.method === 'POST') && pathname === '/api/payment-info') {
+    if (!(await requireAdmin(req, res))) return;
     try {
       const body = await parseJsonBody(req);
       const clean = {
@@ -1510,6 +1798,7 @@ async function handleApiRequest(req, res, pathname, queryParams) {
 
   // 3c. PUT /api/site-content (Guardar cambios en precios, servicios, cursos, promos o secciones)
   if ((req.method === 'PUT' || req.method === 'POST') && pathname === '/api/site-content') {
+    if (!(await requireAdmin(req, res))) return;
     try {
       const body = await parseJsonBody(req);
       const payload = body.content || body;
@@ -1522,6 +1811,7 @@ async function handleApiRequest(req, res, pathname, queryParams) {
 
   // 3d. POST /api/site-content/reset (Restaurar una sección o todo el sitio a los valores originales)
   if (req.method === 'POST' && pathname === '/api/site-content/reset') {
+    if (!(await requireAdmin(req, res))) return;
     try {
       const body = await parseJsonBody(req);
       const section = body.section;
@@ -1580,11 +1870,14 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     return sendJson(res, 200, { date, isPublished: false, slots });
   }
 
-  // 5. POST /api/turnos (Crear turno — se confirma automáticamente cuando la seña fue enviada y verificada con IA)
+  // 5. POST /api/turnos (Crear turno — requiere sesión iniciada y se confirma al enviar seña verificada con IA)
   if (req.method === 'POST' && pathname === '/api/turnos') {
+    const session = await requireAuth(req, res);
+    if (!session) return;
     try {
       const body = await parseJsonBody(req);
-      const { serviceId, serviceName, date, time, endTime, name, phone, email, notes, price, depositArs, depositReceipt, aiVerified, aiSummary } = body;
+      const { serviceId, serviceName, date, time, endTime, name, phone, notes, price, depositArs, depositReceipt, aiVerified, aiSummary } = body;
+      const email = session.role === 'admin' ? (body.email || session.email) : session.email;
 
       if (!date || !time || !name || !phone) {
         return sendJson(res, 400, { error: 'Faltan campos requeridos (date, time, name, phone).' });
@@ -1726,9 +2019,12 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 6. GET /api/turnos (Listado de turnos para clientas o admin)
+  // 6. GET /api/turnos (Listado protegido: Admin ve todos; Clienta solo ve sus propios turnos)
   if (req.method === 'GET' && pathname === '/api/turnos') {
-    const email = queryParams.get('email');
+    const session = await requireAuth(req, res);
+    if (!session) return;
+    const requestedEmail = queryParams.get('email');
+    const email = session.role === 'admin' ? requestedEmail : session.email;
     const status = queryParams.get('status');
 
     let remoteRows = [];
@@ -1765,8 +2061,10 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     return sendJson(res, 200, { appointments: combined, count: combined.length });
   }
 
-  // 7. PATCH /api/turnos/:id (Actualizar estado, cancelar o mover/reprogramar turno con mensaje de aviso)
+  // 7. PATCH /api/turnos/:id (Actualizar estado, cancelar o mover/reprogramar turno — verifica propiedad o rol Admin)
   if (req.method === 'PATCH' && pathname.startsWith('/api/turnos/')) {
+    const session = await requireAuth(req, res);
+    if (!session) return;
     const id = decodeURIComponent(pathname.replace('/api/turnos/', ''));
     try {
       const body = await parseJsonBody(req);
@@ -1775,9 +2073,28 @@ async function handleApiRequest(req, res, pathname, queryParams) {
       const newTime = body.newTime ? String(body.newTime).trim().slice(0, 5) : null;
       const newEndTime = body.newEndTime ? String(body.newEndTime).trim().slice(0, 5) : null;
       const isReschedule = !!(newDate && newTime);
-      const cancelReason = body.cancelReason || body.statusMessage || '';
-      const cancelledBy = body.cancelledBy || body.movedBy || 'admin';
+      const cancelReason = String(body.cancelReason || body.statusMessage || '').slice(0, 500);
+      const cancelledBy = session.role === 'admin' ? 'admin' : 'client';
       const reqOrigin = req.headers.origin || `http://${req.headers.host || `localhost:${port}`}`;
+
+      // Seguridad: si no es admin, verificar que el turno le pertenece y que no marque estados reservados
+      if (session.role !== 'admin') {
+        if (newStatus === 'completed') {
+          return sendJson(res, 403, { error: 'Solo la administradora puede marcar turnos como completados.' });
+        }
+        let ownerEmail = null;
+        if (supabase) {
+          const { data: ownRow } = await supabase.from('appointments').select('client_email').eq('id', id).maybeSingle();
+          if (ownRow) ownerEmail = String(ownRow.client_email || '').toLowerCase();
+        }
+        if (!ownerEmail) {
+          const loc = localDatabase.appointments.find(a => a.id === id || a.supabaseId === id);
+          if (loc) ownerEmail = String(loc.client_email || '').toLowerCase();
+        }
+        if (ownerEmail && ownerEmail !== session.email.toLowerCase()) {
+          return sendJson(res, 403, { error: 'No tenés permiso para modificar turnos de otra persona.' });
+        }
+      }
 
       const formattedMsg = isReschedule
         ? `[📅 Turno Movido al ${newDate} a las ${newTime} hs]: ${cancelReason || `Tu turno fue reprogramado para el ${newDate} a las ${newTime} hs.`}`
@@ -1926,22 +2243,26 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 7a. DELETE /api/turnos/cancelled (Eliminar todos los turnos cancelados en bloque)
+  // 7a. DELETE /api/turnos/cancelled (Eliminar turnos cancelados: Admin todos, Clienta solo los propios)
   if (req.method === 'DELETE' && (pathname === '/api/turnos/cancelled' || (pathname === '/api/turnos' && queryParams.get('status') === 'cancelled'))) {
+    const session = await requireAuth(req, res);
+    if (!session) return;
     try {
       let deletedCount = 0;
       if (supabase) {
-        const { data, error } = await supabase
-          .from('appointments')
-          .delete()
-          .eq('status', 'cancelled')
-          .select('id');
+        let q = supabase.from('appointments').delete().eq('status', 'cancelled');
+        if (session.role !== 'admin') q = q.eq('client_email', session.email);
+        const { data, error } = await q.select('id');
         if (!error && Array.isArray(data)) {
           deletedCount = data.length;
         }
       }
       const beforeCount = localDatabase.appointments.length;
-      localDatabase.appointments = localDatabase.appointments.filter(a => a.status !== 'cancelled');
+      localDatabase.appointments = localDatabase.appointments.filter(a => {
+        if (a.status !== 'cancelled') return true;
+        if (session.role === 'admin') return false;
+        return String(a.client_email || '').toLowerCase() !== session.email.toLowerCase();
+      });
       saveAppointmentsData(localDatabase.appointments);
       const localRemoved = beforeCount - localDatabase.appointments.length;
       return sendJson(res, 200, {
@@ -1953,22 +2274,28 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 7a-2. DELETE /api/turnos/:id (Eliminar un turno específico de forma permanente)
+  // 7a-2. DELETE /api/turnos/:id (Eliminar un turno específico: Admin cualquiera, Clienta solo propio)
   if (req.method === 'DELETE' && /^\/api\/turnos\/[^/]+$/.test(pathname) && pathname !== '/api/turnos/cancelled') {
+    const session = await requireAuth(req, res);
+    if (!session) return;
     const id = decodeURIComponent(pathname.replace('/api/turnos/', ''));
     try {
       let deletedFromDb = false;
       if (supabase) {
-        const { error } = await supabase
-          .from('appointments')
-          .delete()
-          .eq('id', id);
+        let q = supabase.from('appointments').delete().eq('id', id);
+        if (session.role !== 'admin') q = q.eq('client_email', session.email);
+        const { error } = await q;
         if (!error) {
           deletedFromDb = true;
         }
       }
       const beforeCount = localDatabase.appointments.length;
-      localDatabase.appointments = localDatabase.appointments.filter(a => a.id !== id && a.supabaseId !== id);
+      localDatabase.appointments = localDatabase.appointments.filter(a => {
+        const match = (a.id === id || a.supabaseId === id);
+        if (!match) return true;
+        if (session.role === 'admin') return false;
+        return String(a.client_email || '').toLowerCase() !== session.email.toLowerCase();
+      });
       saveAppointmentsData(localDatabase.appointments);
       const deletedLocal = localDatabase.appointments.length < beforeCount;
 
@@ -1982,8 +2309,9 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 7b. POST /api/turnos/:id/resend-email (Reenviar email personalizado de reserva o cancelación)
+  // 7b. POST /api/turnos/:id/resend-email (Solo Admin)
   if (req.method === 'POST' && /^\/api\/turnos\/[^/]+\/resend-email$/.test(pathname)) {
+    if (!(await requireAdmin(req, res))) return;
     const id = pathname.split('/')[3];
     try {
       const body = await parseJsonBody(req);
@@ -2116,6 +2444,7 @@ async function handleApiRequest(req, res, pathname, queryParams) {
 
   // 9a. POST /api/receipts/verify-ai (Verificación Inteligente con IA del comprobante de transferencia de la seña)
   if (req.method === 'POST' && pathname === '/api/receipts/verify-ai') {
+    if (!(await requireAuth(req, res))) return;
     try {
       const body = await parseJsonBody(req);
       const dataUrl = String(body.data || '');
@@ -2241,6 +2570,7 @@ async function handleApiRequest(req, res, pathname, queryParams) {
 
   // 9b. POST /api/receipts/upload (Comprobante de seña -> bucket privado 'receipts')
   if (req.method === 'POST' && pathname === '/api/receipts/upload') {
+    if (!(await requireAuth(req, res))) return;
     try {
       const body = await parseJsonBody(req);
       if (!body.data || !body.path) {
@@ -2273,8 +2603,9 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 9c. GET /api/receipts/signed?path= (URL temporal para que la admin vea el comprobante)
+  // 9c. GET /api/receipts/signed?path= (Solo Admin — URL temporal para ver comprobantes)
   if (req.method === 'GET' && pathname === '/api/receipts/signed') {
+    if (!(await requireAdmin(req, res))) return;
     const receiptPath = queryParams.get('path');
     if (!receiptPath) return sendJson(res, 400, { error: 'Falta path.' });
     if (/^https?:|^data:/.test(receiptPath)) return sendJson(res, 200, { url: receiptPath });
@@ -2284,8 +2615,9 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     return sendJson(res, 200, { url: data.signedUrl });
   }
 
-  // 10. POST /api/gallery/upload (Subir archivo de imagen a Supabase Storage + respaldo local o DataURL en serverless)
+  // 10. POST /api/gallery/upload (Solo Admin)
   if (req.method === 'POST' && pathname === '/api/gallery/upload') {
+    if (!(await requireAdmin(req, res))) return;
     try {
       const body = await parseJsonBody(req);
       if (!body.data) {
@@ -2384,8 +2716,9 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 11. POST /api/gallery (Crear nueva foto de ejemplo)
+  // 11. POST /api/gallery (Solo Admin — Crear nueva foto de ejemplo)
   if (req.method === 'POST' && pathname === '/api/gallery') {
+    if (!(await requireAdmin(req, res))) return;
     try {
       const body = await parseJsonBody(req);
       const { title, badge, category, description, imageUrl, isFeatured, isHero, sortOrder } = body;
@@ -2454,8 +2787,9 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 12. PUT /api/gallery/:id (Actualizar foto de ejemplo existente)
+  // 12. PUT /api/gallery/:id (Solo Admin — Actualizar foto de ejemplo existente)
   if ((req.method === 'PUT' || req.method === 'PATCH') && pathname.startsWith('/api/gallery/')) {
+    if (!(await requireAdmin(req, res))) return;
     const id = pathname.replace('/api/gallery/', '');
     try {
       const body = await parseJsonBody(req);
@@ -2519,8 +2853,9 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 13. DELETE /api/gallery/:id (Eliminar foto de ejemplo)
+  // 13. DELETE /api/gallery/:id (Solo Admin — Eliminar foto de ejemplo)
   if (req.method === 'DELETE' && pathname.startsWith('/api/gallery/')) {
+    if (!(await requireAdmin(req, res))) return;
     const id = pathname.replace('/api/gallery/', '');
     try {
       if (supabase) {
@@ -2540,8 +2875,9 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 14. POST /api/gallery/reset (Restablecer a las fotos originales de la carpeta fotos/)
+  // 14. POST /api/gallery/reset (Solo Admin — Restablecer galería)
   if (req.method === 'POST' && pathname === '/api/gallery/reset') {
+    if (!(await requireAdmin(req, res))) return;
     try {
       const defaultPhotos = [
   {
@@ -2739,8 +3075,9 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     return sendJson(res, 200, { schedule: localDatabase.schedule || fallbackSchedule });
   }
 
-  // 16. PUT /api/schedule (Guardar horarios semanales de trabajo)
+  // 16. PUT /api/schedule (Solo Admin — Guardar horarios semanales de trabajo)
   if (req.method === 'PUT' && pathname === '/api/schedule') {
+    if (!(await requireAdmin(req, res))) return;
     try {
       const body = await parseJsonBody(req);
       const days = Array.isArray(body.days) ? body.days : [];
@@ -3004,8 +3341,9 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     return sendJson(res, 200, { days: daysResult });
   }
 
-  // 19. PUT /api/published-schedules (Subir / publicar horarios de un día desde Admin)
+  // 19. PUT /api/published-schedules (Solo Admin — Subir / publicar horarios de un día)
   if (req.method === 'PUT' && pathname === '/api/published-schedules') {
+    if (!(await requireAdmin(req, res))) return;
     try {
       const body = await parseJsonBody(req);
       const date = body.date;
@@ -3065,8 +3403,9 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 20. PATCH /api/published-schedules/toggle (Tachar o habilitar un horario en tiempo real)
+  // 20. PATCH /api/published-schedules/toggle (Solo Admin — Tachar o habilitar un horario en tiempo real)
   if (req.method === 'PATCH' && pathname === '/api/published-schedules/toggle') {
+    if (!(await requireAdmin(req, res))) return;
     try {
       const body = await parseJsonBody(req);
       const { date, time, crossedOut, fallbackSlots } = body;
@@ -3133,8 +3472,9 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 21. DELETE /api/published-schedules?date=YYYY-MM-DD (Quitar horarios publicados de un día)
+  // 21. DELETE /api/published-schedules?date=YYYY-MM-DD (Solo Admin)
   if (req.method === 'DELETE' && pathname === '/api/published-schedules') {
+    if (!(await requireAdmin(req, res))) return;
     try {
       const date = queryParams.get('date');
       if (!date) {
@@ -3151,8 +3491,9 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 22. GET /api/email/settings (Plantillas personalizadas, estado EmailJS/SMTP/Resend e historial reciente)
+  // 22. GET /api/email/settings (Solo Admin)
   if (req.method === 'GET' && pathname === '/api/email/settings') {
+    if (!(await requireAdmin(req, res))) return;
     try {
       const templates = await mailer.getEmailTemplates(supabase);
       const provider = mailer.getProviderStatus(templates);
@@ -3163,8 +3504,9 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 23. PUT /api/email/templates (Guardar textos personalizados de reserva y cancelación)
+  // 23. PUT /api/email/templates (Solo Admin)
   if (req.method === 'PUT' && pathname === '/api/email/templates') {
+    if (!(await requireAdmin(req, res))) return;
     try {
       const body = await parseJsonBody(req);
       const current = await mailer.getEmailTemplates(supabase);
@@ -3180,8 +3522,9 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 24. PUT /api/email/provider (Configurar EmailJS 24/7 para GitHub Pages y/o credenciales SMTP en .env local)
+  // 24. PUT /api/email/provider (Solo Admin)
   if (req.method === 'PUT' && pathname === '/api/email/provider') {
+    if (!(await requireAdmin(req, res))) return;
     try {
       const body = await parseJsonBody(req);
       const current = await mailer.getEmailTemplates(supabase);
@@ -3190,9 +3533,9 @@ async function handleApiRequest(req, res, pathname, queryParams) {
         ...(body.emailjsPublicKey !== undefined ? { publicKey: String(body.emailjsPublicKey || '').trim() } : {}),
         ...(body.emailjsServiceId !== undefined ? { serviceId: String(body.emailjsServiceId || '').trim() } : {}),
         ...(body.emailjsTemplateId !== undefined ? { templateId: String(body.emailjsTemplateId || '').trim() } : {}),
-        ...(body.senderName !== undefined ? { senderName: String(body.senderName || 'Mica Lashes').trim() } : {}),
-        ...(body.replyTo !== undefined ? { replyTo: String(body.replyTo || 'micalashes.estudio@gmail.com').trim() } : {}),
-        ...(body.adminEmail !== undefined ? { adminEmail: String(body.adminEmail || 'micalashes.estudio@gmail.com').trim() } : {})
+        ...(body.senderName !== undefined ? { senderName: String(body.senderName || 'Nahi Studio').trim() } : {}),
+        ...(body.replyTo !== undefined ? { replyTo: String(body.replyTo || 'nahistudio@gmail.com').trim() } : {}),
+        ...(body.adminEmail !== undefined ? { adminEmail: String(body.adminEmail || 'admin@nahistudio.com').trim() } : {})
       };
       const savedTemplates = await mailer.saveEmailTemplates(supabase, {
         ...current,
@@ -3217,8 +3560,9 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 25. POST /api/email/preview (Renderizar vista previa HTML en vivo con datos de ejemplo)
+  // 25. POST /api/email/preview (Solo Admin)
   if (req.method === 'POST' && pathname === '/api/email/preview') {
+    if (!(await requireAdmin(req, res))) return;
     try {
       const body = await parseJsonBody(req);
       const type = body.type === 'cancellation' ? 'cancellation' : 'booking';
@@ -3232,13 +3576,13 @@ async function handleApiRequest(req, res, pathname, queryParams) {
 
       const sampleAppt = {
         clientName: 'Valentina Gómez',
-        serviceName: 'Volumen Híbrido Glam',
+        serviceName: 'Esculpidas & Nail Art Editorial',
         date: new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 10),
         time: '15:30',
         endTime: '17:30',
-        price: 34000,
+        price: 28000,
         clientEmail: 'valentina@ejemplo.com',
-        clientNotes: 'Primera vez en el estudio ✨'
+        clientNotes: 'Primera vez en Espacio Muna ✨'
       };
       const reqOrigin = req.headers.origin || `http://${req.headers.host || `localhost:${port}`}`;
       const vars = mailer.buildAppointmentVars(sampleAppt, mergedTemplates, {
@@ -3251,8 +3595,9 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 26. POST /api/email/test (Enviar un email real o de prueba de Reserva / Cancelación)
+  // 26. POST /api/email/test (Solo Admin)
   if (req.method === 'POST' && pathname === '/api/email/test') {
+    if (!(await requireAdmin(req, res))) return;
     try {
       const body = await parseJsonBody(req);
       const to = String(body.to || '').trim();
@@ -3310,9 +3655,25 @@ const server = http.createServer(async (req, res) => {
   if (reqPath === '/login') reqPath = '/login.html';
 
   const baseName = path.basename(reqPath).toLowerCase();
-  const blockedFiles = new Set(['.env', '.env.example', 'server.js', 'mailer.js', 'email-logs.json', 'package.json', 'package-lock.json']);
-  if (baseName.startsWith('.') || blockedFiles.has(baseName)) {
-    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+  const extLower = path.extname(baseName).toLowerCase();
+  const normalizedReqPath = reqPath.replace(/\\/g, '/').toLowerCase();
+  const blockedFiles = new Set([
+    '.env', '.env.example', 'server.js', 'mailer.js', 'email-logs.json',
+    'email-templates.json', 'supabase-config.json', 'users-data.json',
+    'appointments-data.json', 'supabase-schema.sql', 'vercel.json',
+    'package.json', 'package-lock.json', 'gallery-data.json',
+    'published-schedules.json', 'site-content.json'
+  ]);
+  if (
+    baseName.startsWith('.') ||
+    blockedFiles.has(baseName) ||
+    extLower === '.sql' ||
+    extLower === '.md' ||
+    normalizedReqPath.startsWith('/receipts/') ||
+    normalizedReqPath.includes('/.git') ||
+    normalizedReqPath.includes('/node_modules/')
+  ) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
     res.end('403 Forbidden');
     return;
   }
@@ -3321,8 +3682,9 @@ const server = http.createServer(async (req, res) => {
   if (!path.extname(filePath) && fs.existsSync(filePath + '.html')) {
     filePath = filePath + '.html';
   }
-  if (!filePath.startsWith(path.resolve(dir))) {
-    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+  const resolvedRoot = path.resolve(dir);
+  if (filePath !== resolvedRoot && !filePath.startsWith(resolvedRoot + path.sep)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
     res.end('403 Forbidden');
     return;
   }
@@ -3331,7 +3693,8 @@ const server = http.createServer(async (req, res) => {
     if (err || !stats.isFile()) {
       res.writeHead(404, {
         'Content-Type': 'text/plain; charset=utf-8',
-        'Cache-Control': 'no-store, no-cache, must-revalidate'
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+        ...SECURITY_HEADERS
       });
       res.end('404 Not Found - Nahi Studio');
       return;
@@ -3345,15 +3708,21 @@ const server = http.createServer(async (req, res) => {
     if ((ext === '.mp4' || ext === '.webm') && req.headers.range) {
       const range = req.headers.range;
       const parts = range.replace(/bytes=/, '').split('-');
-      const start = parseInt(parts[0], 10);
-      const end = parts[1] ? parseInt(parts[1], 10) : stats.size - 1;
+      const start = Math.max(0, parseInt(parts[0], 10) || 0);
+      const end = parts[1] ? Math.min(stats.size - 1, parseInt(parts[1], 10)) : stats.size - 1;
+      if (start >= stats.size || start > end) {
+        res.writeHead(416, { 'Content-Range': `bytes */${stats.size}`, ...SECURITY_HEADERS });
+        res.end();
+        return;
+      }
       const chunksize = (end - start) + 1;
       res.writeHead(206, {
         'Content-Range': `bytes ${start}-${end}/${stats.size}`,
         'Accept-Ranges': 'bytes',
         'Content-Length': chunksize,
         'Content-Type': contentType,
-        'Cache-Control': cacheHeader
+        'Cache-Control': cacheHeader,
+        ...SECURITY_HEADERS
       });
       fs.createReadStream(filePath, { start, end }).pipe(res);
       return;
@@ -3362,7 +3731,8 @@ const server = http.createServer(async (req, res) => {
       'Content-Type': contentType,
       'Content-Length': stats.size,
       'Accept-Ranges': 'bytes',
-      'Cache-Control': cacheHeader
+      'Cache-Control': cacheHeader,
+      ...SECURITY_HEADERS
     });
     fs.createReadStream(filePath).pipe(res);
   });

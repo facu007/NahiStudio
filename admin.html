@@ -40,7 +40,7 @@
       box-shadow: 0 0 35px 2px rgba(139, 38, 53, 0.25), inset 0 0 25px rgba(139, 38, 53, 0.08);
     }
   </style>
-  <script src="supabase-client.js?v=20261134"></script>
+  <script src="supabase-client.js?v=20261202"></script>
   <script>
     if (!window.MicaBackend || !window.MicaBackend.auth || !window.MicaBackend.auth.isAdmin()) {
       window.location.replace('login.html?redirect=admin');
@@ -48,7 +48,7 @@
   </script>
 </head>
 
-<body
+<body style="visibility: hidden;"
   class="bg-[#111111] text-[#f5edf5] font-body min-h-screen flex flex-col antialiased selection:bg-[#C7C7C7] selection:text-white">
 
   <!-- ================= TOP ADMIN BAR ================= -->
@@ -283,7 +283,8 @@
               <h2 class="font-display font-bold text-lg text-white">Gestión de Días y Horas de Turnos</h2>
             </div>
             <p class="text-xs text-[#d8c4d6] mt-0.5">
-              Agregá nuevas fechas y horarios directamente acá o tocá cualquier hora publicada para <strong class="text-[#F1ECE5]">tacharla o habilitarla al instante</strong>.
+              Agregá nuevas fechas y horarios directamente acá o tocá cualquier hora publicada para <strong
+                class="text-[#F1ECE5]">tacharla o habilitarla al instante</strong>.
             </p>
           </div>
 
@@ -299,16 +300,20 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <span class="material-symbols-outlined text-[#D4AF37] text-base">add_circle</span>
-              <h3 class="font-display font-bold text-sm sm:text-base text-white">Agregar o Modificar Horas de un Día</h3>
+              <h3 class="font-display font-bold text-sm sm:text-base text-white">Agregar o Modificar Horas de un Día
+              </h3>
             </div>
             <div class="flex items-center gap-1.5 flex-wrap">
-              <button type="button" onclick="applyQuickTurnosPreset(['10:00','11:30','14:00','15:30','17:00','18:30'])" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] text-[#F1ECE5] font-semibold border border-white/10">
+              <button type="button" onclick="applyQuickTurnosPreset(['10:00','11:30','14:00','15:30','17:00','18:30'])"
+                class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] text-[#F1ECE5] font-semibold border border-white/10">
                 Jornada Completa
               </button>
-              <button type="button" onclick="applyQuickTurnosPreset(['14:00','15:30','17:00','18:30','19:30'])" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] text-[#F1ECE5] font-semibold border border-white/10">
+              <button type="button" onclick="applyQuickTurnosPreset(['14:00','15:30','17:00','18:30','19:30'])"
+                class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] text-[#F1ECE5] font-semibold border border-white/10">
                 Solo Tarde
               </button>
-              <button type="button" onclick="applyQuickTurnosPreset(['10:00','11:30','13:00','14:30','16:00'])" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] text-[#F1ECE5] font-semibold border border-white/10">
+              <button type="button" onclick="applyQuickTurnosPreset(['10:00','11:30','13:00','14:30','16:00'])"
+                class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] text-[#F1ECE5] font-semibold border border-white/10">
                 Sábado
               </button>
             </div>
@@ -317,12 +322,15 @@
           <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
             <div class="md:col-span-3">
               <label class="block text-[11px] font-bold uppercase text-gray-400 mb-1">1. Elegí el Día *</label>
-              <input type="date" id="quick-turnos-date" onchange="onQuickTurnosDateChange(this.value)" class="w-full bg-[#181818] border border-white/20 focus:border-[#D4AF37] rounded-xl px-3 py-2 text-xs text-white focus:outline-none">
+              <input type="date" id="quick-turnos-date" onchange="onQuickTurnosDateChange(this.value)"
+                class="w-full bg-[#181818] border border-white/20 focus:border-[#D4AF37] rounded-xl px-3 py-2 text-xs text-white focus:outline-none">
             </div>
 
             <div class="md:col-span-6">
-              <label class="block text-[11px] font-bold uppercase text-gray-400 mb-1">2. Horas Habilitadas (tocá para quitar o agregá otra hora)</label>
-              <div id="quick-turnos-hours-chips" class="flex flex-wrap items-center gap-1.5 min-h-[36px] p-2 rounded-xl bg-[#181818] border border-white/10">
+              <label class="block text-[11px] font-bold uppercase text-gray-400 mb-1">2. Horas Habilitadas (tocá para
+                quitar o agregá otra hora)</label>
+              <div id="quick-turnos-hours-chips"
+                class="flex flex-wrap items-center gap-1.5 min-h-[36px] p-2 rounded-xl bg-[#181818] border border-white/10">
                 <!-- Renderizado por renderQuickTurnosHoursChips() -->
               </div>
             </div>
@@ -330,9 +338,11 @@
             <div class="md:col-span-3 flex items-center gap-1.5">
               <div class="flex-1">
                 <label class="block text-[11px] font-bold uppercase text-gray-400 mb-1">+ Nueva Hora</label>
-                <input type="time" id="quick-turnos-new-time" value="16:00" class="w-full bg-[#181818] border border-white/20 focus:border-[#D4AF37] rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none">
+                <input type="time" id="quick-turnos-new-time" value="16:00"
+                  class="w-full bg-[#181818] border border-white/20 focus:border-[#D4AF37] rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none">
               </div>
-              <button type="button" onclick="addCustomHourToQuickTurnos()" class="mt-5 px-3 py-2 rounded-xl bg-[#1E1E1E] hover:bg-[#8B2635] text-white border border-[#C7C7C7]/40 text-xs font-bold whitespace-nowrap transition-all">
+              <button type="button" onclick="addCustomHourToQuickTurnos()"
+                class="mt-5 px-3 py-2 rounded-xl bg-[#1E1E1E] hover:bg-[#8B2635] text-white border border-[#C7C7C7]/40 text-xs font-bold whitespace-nowrap transition-all">
                 + Sumar
               </button>
             </div>
@@ -340,7 +350,8 @@
 
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
             <span id="quick-turnos-feedback" class="text-xs font-bold text-[#25D366]"></span>
-            <button type="button" onclick="saveQuickTurnosDayHours()" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#8B2635] to-[#D4AF37] hover:brightness-110 text-white text-xs font-bold uppercase tracking-wider shadow-lg shadow-[#8B2635]/30 active:scale-95 transition-all">
+            <button type="button" onclick="saveQuickTurnosDayHours()"
+              class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#8B2635] to-[#D4AF37] hover:brightness-110 text-white text-xs font-bold uppercase tracking-wider shadow-lg shadow-[#8B2635]/30 active:scale-95 transition-all">
               <span class="material-symbols-outlined text-sm">publish</span>
               <span>Guardar y Publicar Horas del Día</span>
             </button>
@@ -2631,6 +2642,15 @@
         const serviceName = app.service?.name || (app.clientNotes && app.clientNotes.includes('Tratamiento:') ? app.clientNotes.split('Tratamiento:')[1].split('\n')[0].trim() : 'Servicio Nahi Studio');
         const phoneClean = (app.clientPhone || '').replace(/\D/g, '');
 
+        const safeClientName = escHtml(app.clientName || 'Clienta');
+        const safeServiceName = escHtml(serviceName);
+        const safePhone = escHtml(app.clientPhone || 'Sin teléfono');
+        const safeEmail = escHtml(app.clientEmail || '');
+        const safeNotes = escHtml(app.clientNotes || '');
+        const safeStatusMsg = escHtml(app.statusMessage || '');
+        const safeDate = escHtml(app.date || '');
+        const safeTime = escHtml(app.time || '');
+
         return `
           <div class="p-4 sm:p-5 rounded-2xl bg-[#111111] border border-white/10 hover:border-[#C7C7C7]/50 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4">
             
@@ -2640,7 +2660,7 @@
                   ${st.label}
                 </span>
                 <span class="text-xs text-white/60">
-                  Fecha: <strong class="text-white">${app.date}</strong> a las <strong class="text-white">${app.time} hs</strong>
+                  Fecha: <strong class="text-white">${safeDate}</strong> a las <strong class="text-white">${safeTime} hs</strong>
                 </span>
                 <span class="text-xs font-black text-[#F1ECE5]">
                   $${(Number(app.price) || 0).toLocaleString('es-AR')}
@@ -2656,23 +2676,23 @@
               </div>
 
               <div class="flex items-center gap-2 text-sm sm:text-base font-display font-bold text-white">
-                <span>${app.clientName || 'Clienta'}</span>
-                <span class="text-xs font-body font-normal text-gray-400">• ${serviceName}</span>
+                <span>${safeClientName}</span>
+                <span class="text-xs font-body font-normal text-gray-400">• ${safeServiceName}</span>
               </div>
 
               <div class="flex items-center gap-3 text-xs text-gray-300 flex-wrap">
                 <span class="flex items-center gap-1 font-semibold text-white">
                   <span class="material-symbols-outlined text-sm text-[#25D366]">call</span>
-                  ${app.clientPhone || 'Sin teléfono'}
+                  ${safePhone}
                 </span>
-                ${app.clientEmail ? `<span class="flex items-center gap-1 text-gray-400"><span class="material-symbols-outlined text-sm text-gray-400">mail</span> ${app.clientEmail}</span>` : ''}
+                ${safeEmail ? `<span class="flex items-center gap-1 text-gray-400"><span class="material-symbols-outlined text-sm text-gray-400">mail</span> ${safeEmail}</span>` : ''}
               </div>
 
-              ${app.clientNotes ? `<p class="text-[11px] text-gray-400 italic bg-white/5 p-2 rounded-lg mt-1 border border-white/5">Nota: ${app.clientNotes}</p>` : ''}
-              ${app.statusMessage ? `
+              ${safeNotes ? `<p class="text-[11px] text-gray-400 italic bg-white/5 p-2 rounded-lg mt-1 border border-white/5">Nota: ${safeNotes}</p>` : ''}
+              ${safeStatusMsg ? `
                 <div class="text-xs font-semibold p-2.5 rounded-xl mt-1.5 border ${app.status === 'cancelled' ? 'bg-red-950/40 border-red-500/40 text-red-200' : 'bg-amber-500/15 border-amber-400/40 text-amber-200'} flex items-start gap-2">
                   <span class="material-symbols-outlined text-sm mt-0.5">${app.status === 'cancelled' ? 'cancel' : 'event_repeat'}</span>
-                  <span>${app.statusMessage}</span>
+                  <span>${safeStatusMsg}</span>
                 </div>
               ` : ''}
             </div>
@@ -5747,11 +5767,20 @@
       }
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       if (!window.MicaBackend || !window.MicaBackend.auth || !window.MicaBackend.auth.isAdmin()) {
         window.location.replace('login.html?redirect=admin');
         return;
       }
+      // Verificación criptográfica real con el servidor (/api/auth/verify) antes de mostrar el panel
+      const verifiedUser = await window.MicaBackend.auth.verifySession();
+      if (!verifiedUser || verifiedUser.role !== 'admin') {
+        window.MicaBackend.auth.logout();
+        window.location.replace('login.html?redirect=admin');
+        return;
+      }
+      document.body.style.visibility = 'visible';
+
       loadAppointments();
       loadPublishedDaysBoard().then(() => initQuickTurnosHoursEditor());
       loadGalleryPhotos();
@@ -5788,7 +5817,7 @@
         </div>
         <div>
           <label class="block font-bold uppercase tracking-wider text-[#F1ECE5] mb-1">Nueva Contraseña *</label>
-          <input type="password" id="adm-pwd-new" required minlength="4" placeholder="Mínimo 4 caracteres"
+          <input type="password" id="adm-pwd-new" required minlength="6" placeholder="Mínimo 6 caracteres"
             class="w-full bg-[#111111] border border-white/15 focus:border-[#D4AF37] rounded-xl px-3.5 py-2.5 text-white focus:outline-none">
         </div>
         <div id="adm-pwd-status" class="text-xs font-bold text-center min-h-[1rem]"></div>

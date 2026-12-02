@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="supabase-client.js?v=20261134"></script>
+  <script src="supabase-client.js?v=20261202"></script>
   <script>
     (function enforceTurnosLogin() {
       if (!window.MicaBackend || !window.MicaBackend.auth || !window.MicaBackend.auth.isAuthenticated()) {
@@ -815,7 +815,8 @@
       async init() {
         if (this._initialized) return;
         this._initialized = true;
-        this.checkAuth();
+        const ok = await this.checkAuth();
+        if (!ok) return;
 
         if (window.NahiBackend) {
           try {
@@ -937,19 +938,36 @@
         await this.loadSlots();
       },
 
-      checkAuth() {
+      escHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      },
+
+      async checkAuth() {
         if (!window.NahiBackend || !window.NahiBackend.auth || !window.NahiBackend.auth.isAuthenticated()) {
           const params = new URLSearchParams(window.location.search);
           const side = params.get('side') || localStorage.getItem('nahi_active_side') || 'nails';
           window.location.replace(`login.html?redirect=turnos&side=${encodeURIComponent(side)}`);
-          return;
+          return false;
         }
-        const user = window.NahiBackend.auth.getUser();
+        const verified = await window.NahiBackend.auth.verifySession();
+        if (!verified) {
+          const params = new URLSearchParams(window.location.search);
+          const side = params.get('side') || localStorage.getItem('nahi_active_side') || 'nails';
+          window.location.replace(`login.html?redirect=turnos&side=${encodeURIComponent(side)}`);
+          return false;
+        }
+        const user = verified;
         const container = document.getElementById('auth-status-container');
         if (user && container) {
           try {
             if (user.name) {
               const isAdmin = window.NahiBackend.auth.isAdmin();
+              const safeUserName = this.escHtml(user.name);
               container.innerHTML = `
                 <div class="flex items-center gap-2">
                   ${isAdmin ? `
@@ -957,7 +975,7 @@
                       Panel Admin
                     </a>
                   ` : ''}
-                  <span class="text-xs text-[#F1ECE5] font-bold hidden sm:inline">Hola, ${user.name}</span>
+                  <span class="text-xs text-[#F1ECE5] font-bold hidden sm:inline">Hola, ${safeUserName}</span>
                   <button type="button" onclick="vascaBooking.logout()" class="px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 text-[11px] text-gray-300 hover:text-white transition-all">
                     Salir
                   </button>
@@ -973,6 +991,7 @@
             }
           } catch(e) {}
         }
+        return true;
       },
 
       logout() {
@@ -1691,6 +1710,15 @@
           };
           const stBadge = statusBadgeMap[apt.status] || statusBadgeMap.pending;
 
+          const safeServiceName = this.escHtml(serviceName);
+          const safeClientName = this.escHtml(apt.clientName || 'Clienta');
+          const safeClientPhone = this.escHtml(apt.clientPhone || '');
+          const safeStatusMsg = this.escHtml(apt.statusMessage || '');
+          const safeTime = this.escHtml(apt.time || '');
+          const safeEndTime = this.escHtml(apt.endTime || '---');
+          const safeId = this.escHtml(apt.id || '');
+          const safeDateRaw = this.escHtml(apt.date || '');
+
           return `
             <div class="p-4 sm:p-5 rounded-2xl bg-[#111111] border border-[#C7C7C7]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md ${apt.status === 'cancelled' ? 'opacity-75' : ''}">
               <div class="space-y-1.5 flex-1">
@@ -1698,15 +1726,15 @@
                   <span class="px-2.5 py-0.5 rounded-full ${stBadge.cls} text-[10px] font-black uppercase">
                     ${stBadge.label}
                   </span>
-                  <span class="text-xs font-bold text-white capitalize">${this.formatDate(apt.date)}</span>
+                  <span class="text-xs font-bold text-white capitalize">${this.escHtml(this.formatDate(apt.date))}</span>
                 </div>
-                <h4 class="font-display font-bold text-base text-white">${serviceName}</h4>
-                <p class="text-xs text-[#F1ECE5]">⏰ Horario: ${apt.time} a ${apt.endTime || '---'} hs • Profesional: Nahiara Ciamprone</p>
-                <p class="text-[11px] text-gray-400">A nombre de: ${apt.clientName || 'Clienta'} (${apt.clientPhone || ''})</p>
-                ${apt.statusMessage ? `
+                <h4 class="font-display font-bold text-base text-white">${safeServiceName}</h4>
+                <p class="text-xs text-[#F1ECE5]">⏰ Horario: ${safeTime} a ${safeEndTime} hs • Profesional: Nahiara Ciamprone</p>
+                <p class="text-[11px] text-gray-400">A nombre de: ${safeClientName} (${safeClientPhone})</p>
+                ${safeStatusMsg ? `
                   <div class="p-3 rounded-xl mt-2 border text-xs font-semibold flex items-start gap-2 ${apt.status === 'cancelled' ? 'bg-red-950/40 border-red-500/40 text-red-200' : 'bg-amber-500/15 border-amber-400/40 text-amber-200'}">
                     <span class="material-symbols-outlined text-base">${apt.status === 'cancelled' ? 'info' : 'event_repeat'}</span>
-                    <span>${apt.statusMessage}</span>
+                    <span>${safeStatusMsg}</span>
                   </div>
                 ` : (apt.status === 'cancelled' ? `
                   <div class="p-3 rounded-xl mt-2 border bg-red-950/40 border-red-500/40 text-red-200 text-xs font-semibold flex items-start gap-2">
@@ -1722,16 +1750,16 @@
                   <span class="material-symbols-outlined text-sm">calendar_today</span>
                   <span class="hidden sm:inline">Calendario</span>
                 </a>
-                <button type="button" onclick="vascaBooking.rescheduleBooking('${apt.id}', '${apt.date}', '${apt.time}')" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 text-xs font-bold transition-all flex items-center gap-1" title="Mover o reprogramar turno">
+                <button type="button" onclick="vascaBooking.rescheduleBooking('${safeId}', '${safeDateRaw}', '${safeTime}')" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 text-xs font-bold transition-all flex items-center gap-1" title="Mover o reprogramar turno">
                   <span class="material-symbols-outlined text-sm">edit_calendar</span>
                   <span>Mover</span>
                 </button>
-                <button type="button" onclick="vascaBooking.cancelBooking('${apt.id}')" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-red-950/40 hover:bg-red-600/60 text-red-300 border border-red-500/30 text-xs font-bold transition-all flex items-center gap-1" title="Cancelar turno">
+                <button type="button" onclick="vascaBooking.cancelBooking('${safeId}')" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-red-950/40 hover:bg-red-600/60 text-red-300 border border-red-500/30 text-xs font-bold transition-all flex items-center gap-1" title="Cancelar turno">
                   <span class="material-symbols-outlined text-sm">cancel</span>
                   <span>Cancelar</span>
                 </button>
                 ` : `
-                <button type="button" onclick="vascaBooking.deleteBooking('${apt.id}')" class="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold flex items-center gap-1 transition-all shadow" title="Eliminar este turno cancelado">
+                <button type="button" onclick="vascaBooking.deleteBooking('${safeId}')" class="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold flex items-center gap-1 transition-all shadow" title="Eliminar este turno cancelado">
                   <span class="material-symbols-outlined text-sm">delete</span>
                   <span>Eliminar</span>
                 </button>

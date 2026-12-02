@@ -23,17 +23,14 @@
     GALLERY: 'nahi_gallery_photos_v5',
     PUBLISHED_SCHEDULES: 'nahi_published_schedules',
     SITE_CONTENT: 'nahi_site_content',
-    PAYMENT_INFO: 'nahi_payment_info',
-    ADMIN_CREDS: 'nahi_admin_creds_v1'
+    PAYMENT_INFO: 'nahi_payment_info'
   };
 
-  const DEFAULT_ADMIN_CREDS = {
-    id: 'admin_nahi',
-    name: 'Nahiara Ciamprone',
-    email: 'admin@nahistudio.com',
-    password: 'NahiStudio2026',
-    role: 'admin'
-  };
+  // Limpiar claves inseguras heredadas de versiones anteriores (contraseñas en localStorage)
+  try {
+    localStorage.removeItem('nahi_admin_creds_v1');
+    localStorage.removeItem('nahi_users_db');
+  } catch (_) {}
 
   // Seña obligatoria para reservar (porcentaje del precio del servicio)
   const DEPOSIT_PERCENTAGE = 20;
@@ -158,6 +155,7 @@
         getUser: this.getCurrentUser.bind(this),
         isAuthenticated: this.isAuthenticated.bind(this),
         isAdmin: this.isAdmin.bind(this),
+        verifySession: this.verifySession.bind(this),
         changeAdminPassword: this.changeAdminPassword.bind(this),
         getAdminEmail: this.getAdminEmail.bind(this)
       };
@@ -320,7 +318,12 @@
 
     async _apiFetch(path, options = {}) {
       if (!this.hasNodeBackend) return null;
-      return fetch(`${this.apiBase}${path}`, options);
+      const token = localStorage.getItem(STORAGE_KEYS.TOKEN) || '';
+      const mergedHeaders = { ...(options.headers || {}) };
+      if (token && !mergedHeaders.Authorization && !mergedHeaders.authorization) {
+        mergedHeaders.Authorization = `Bearer ${token}`;
+      }
+      return fetch(`${this.apiBase}${path}`, { ...options, headers: mergedHeaders });
     }
 
     getStatus() {
@@ -443,372 +446,193 @@
     }
 
     // =========================================================================
-    // AUTENTICACIÓN (LOGIN / REGISTRO / PERFIL)
+    // AUTENTICACIÓN SEGURA (SERVIDOR SCRYPT + JWT FIRMADO HMAC-SHA256)
     // =========================================================================
+    getAdminEmail() {
+      const u = this.getCurrentUser();
+      return (u && u.role === 'admin' && u.email) ? u.email : 'admin@nahistudio.com';
+    }
+
+    async verifySession() {
+      await this.init();
+      if (!this.isAuthenticated()) {
+        this.logout();
+        return null;
+      }
+      if (this.hasNodeBackend) {
+        try {
+          const res = await this._apiFetch('/api/auth/verify');
+          if (!res || !res.ok) {
+            this.logout();
+            return null;
+          }
+          const data = await res.json().catch(() => null);
+          if (data && data.authenticated && data.user) {
+            localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user));
+            return data.user;
+          }
+          this.logout();
+          return null;
+        } catch (_) {
+          return this.getCurrentUser();
+        }
+      }
+      return this.getCurrentUser();
+    }
+
     async register({ name, phone, email, password }) {
       await this.init();
+      const cleanName = String(name || '').trim();
+      const cleanPhone = String(phone || '').trim();
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const cleanPass = String(password || '');
+
+      if (!cleanName || !cleanEmail || !cleanPass) {
+        throw new Error('Por favor completá todos los campos obligatorios.');
+      }
+      if (cleanPass.length < 6) {
+        throw new Error('Por seguridad, la contraseña debe tener al menos 6 caracteres.');
+      }
+
+      if (this.hasNodeBackend) {
+        const res = await this._apiFetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: cleanName, phone: cleanPhone, email: cleanEmail, password: cleanPass })
+        });
+        if (!res) {
+          throw new Error('No se pudo conectar con el servidor de autenticación.');
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || 'No se pudo crear la cuenta.');
+        }
+        if (data.token && data.user) {
+          localStorage.setItem(STORAGE_KEYS.TOKEN, data.token);
+          localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user));
+          return { success: true, user: data.user, mode: 'secure-jwt' };
+        }
+        throw new Error('Respuesta de registro inválida.');
+      }
 
       if (this.config.isConfigured) {
-        // Enviar a Supabase Auth
-        try {
-          const authUrl = `${this.config.supabaseUrl}/auth/v1/signup`;
-          const res = await fetch(authUrl, {
-            method: 'POST',
-            headers: {
-              apikey: this.config.supabaseAnonKey,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              email,
-              password,
-              data: { full_name: name, phone: phone || '' }
-            })
-          });
-
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error_description || data.msg || data.message || 'Error al registrar');
-
-          // Registrar también en la base local/backend para permitir login inmediato incluso si Supabase requiere confirmar email
-          await this._localRegister({ name, phone, email, password }).catch(() => {});
-
-          if (data.access_token) {
-            localStorage.setItem(STORAGE_KEYS.TOKEN, data.access_token);
-            if (data.refresh_token) localStorage.setItem(STORAGE_KEYS.REFRESH, data.refresh_token);
-          } else if (!localStorage.getItem(STORAGE_KEYS.TOKEN)) {
-            localStorage.setItem(STORAGE_KEYS.TOKEN, 'nahi_client_token_' + Date.now());
-          }
-
-          const userObj = {
-            id: data.user ? data.user.id : 'usr_' + Date.now(),
-            name: name,
-            email: email,
-            phone: phone || '',
-            role: 'client'
-          };
-          localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(userObj));
-          return { success: true, user: userObj, mode: 'supabase' };
-        } catch (err) {
-          console.warn('Supabase register error, falling back to local storage:', err);
-          // Fallback a almacenamiento local para no bloquear la experiencia de usuario
-          return this._localRegister({ name, phone, email, password });
+        const authUrl = `${this.config.supabaseUrl}/auth/v1/signup`;
+        const res = await fetch(authUrl, {
+          method: 'POST',
+          headers: {
+            apikey: this.config.supabaseAnonKey,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            email: cleanEmail,
+            password: cleanPass,
+            data: { full_name: cleanName, phone: cleanPhone }
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error_description || data.msg || data.message || 'Error al registrar');
+        if (data.access_token) {
+          localStorage.setItem(STORAGE_KEYS.TOKEN, data.access_token);
+          if (data.refresh_token) localStorage.setItem(STORAGE_KEYS.REFRESH, data.refresh_token);
         }
-      } else {
-        return this._localRegister({ name, phone, email, password });
+        const userObj = {
+          id: data.user ? data.user.id : 'usr_' + Date.now(),
+          name: cleanName,
+          email: cleanEmail,
+          phone: cleanPhone,
+          role: 'client'
+        };
+        localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(userObj));
+        return { success: true, user: userObj, mode: 'supabase' };
       }
-    }
 
-    _getLocalAdminCreds() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEYS.ADMIN_CREDS);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.email && parsed.password) {
-            return { ...DEFAULT_ADMIN_CREDS, ...parsed, role: 'admin' };
-          }
-        }
-      } catch (e) {}
-      return { ...DEFAULT_ADMIN_CREDS };
-    }
-
-    _saveLocalAdminCreds(creds) {
-      try {
-        const merged = { ...this._getLocalAdminCreds(), ...creds, role: 'admin' };
-        localStorage.setItem(STORAGE_KEYS.ADMIN_CREDS, JSON.stringify(merged));
-        return merged;
-      } catch (e) {
-        return { ...DEFAULT_ADMIN_CREDS, ...creds };
-      }
-    }
-
-    getAdminEmail() {
-      return this._getLocalAdminCreds().email;
+      throw new Error('Servidor de autenticación no disponible en este momento.');
     }
 
     async changeAdminPassword({ currentPassword, newEmail, newPassword }) {
       await this.init();
-      const localAdmin = this._getLocalAdminCreds();
-      if (!currentPassword || currentPassword !== localAdmin.password) {
-        throw new Error('La contraseña actual ingresada no es correcta.');
+      if (!newPassword || String(newPassword).length < 6) {
+        throw new Error('Por seguridad, la nueva contraseña debe tener al menos 6 caracteres.');
       }
-      if (!newPassword || String(newPassword).length < 4) {
-        throw new Error('La nueva contraseña debe tener al menos 4 caracteres.');
+      if (!this.hasNodeBackend) {
+        throw new Error('El servidor backend es necesario para cambiar credenciales de forma segura.');
       }
-      const cleanEmail = (newEmail && String(newEmail).includes('@'))
-        ? String(newEmail).trim().toLowerCase()
-        : localAdmin.email;
-
-      if (this.hasNodeBackend) {
-        try {
-          await this._apiFetch('/api/auth/admin-password', {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ currentPassword, newEmail: cleanEmail, newPassword })
-          });
-        } catch (e) {}
-      }
-
-      const updated = this._saveLocalAdminCreds({
-        email: cleanEmail,
-        password: String(newPassword)
+      const res = await this._apiFetch('/api/auth/admin-password', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newEmail, newPassword })
       });
-
-      const sessionUser = {
-        id: updated.id,
-        name: updated.name,
-        email: updated.email,
-        role: 'admin'
-      };
-      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(sessionUser));
-      localStorage.setItem(STORAGE_KEYS.TOKEN, 'nahi_admin_token_' + Date.now());
-      return { success: true, user: sessionUser };
-    }
-
-    async _localRegister({ name, phone, email, password }) {
-      const cleanEmail = String(email || '').trim().toLowerCase();
-      if (!name || !cleanEmail || !password) {
-        throw new Error('Por favor completá todos los campos obligatorios.');
+      if (!res) {
+        throw new Error('No se pudo conectar con el servidor.');
       }
-      if (String(password).length < 4) {
-        throw new Error('La contraseña debe tener al menos 4 caracteres.');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'No se pudo actualizar la contraseña.');
       }
-
-      const adminCreds = this._getLocalAdminCreds();
-      if (cleanEmail === adminCreds.email.toLowerCase()) {
-        throw new Error('Ese correo pertenece a la administración del estudio. Iniciá sesión con tu contraseña.');
-      }
-
-      const usersStr = localStorage.getItem(STORAGE_KEYS.LOCAL_USERS) || '[]';
-      const users = JSON.parse(usersStr);
-
-      const existing = users.find(u => String(u.email || '').toLowerCase() === cleanEmail);
-      if (existing) {
-        throw new Error('Ya existe una cuenta con este correo. Podés iniciar sesión.');
-      }
-
-      // Intentar registrar en el backend también
-      let backendUser = null;
-      let backendToken = null;
-      if (this.hasNodeBackend) {
-        try {
-          const res = await this._apiFetch('/api/auth/register', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name, phone: phone || '', email: cleanEmail, password })
-          });
-          if (res) {
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok && res.status === 409) {
-              throw new Error(data.error || 'Ya existe una cuenta con este correo.');
-            }
-            if (res.ok && data.user) {
-              backendUser = data.user;
-              backendToken = data.token;
-            }
-          }
-        } catch (err) {
-          if (err.message && err.message.includes('Ya existe')) throw err;
-        }
-      }
-
-      const newUser = {
-        id: (backendUser && backendUser.id) ? backendUser.id : ('usr_' + Date.now()),
-        name,
-        phone: phone || '',
-        email: cleanEmail,
-        password,
-        role: 'client',
-        createdAt: new Date().toISOString()
-      };
-
-      users.push(newUser);
-      localStorage.setItem(STORAGE_KEYS.LOCAL_USERS, JSON.stringify(users));
-
-      const sessionUser = {
-        id: newUser.id,
-        name: newUser.name,
-        phone: newUser.phone,
-        email: newUser.email,
-        role: 'client'
-      };
-
-      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(sessionUser));
-      localStorage.setItem(STORAGE_KEYS.TOKEN, backendToken || ('nahi_client_token_' + newUser.id + '_' + Date.now()));
-
-      return { success: true, user: sessionUser, mode: 'local' };
+      if (data.token) localStorage.setItem(STORAGE_KEYS.TOKEN, data.token);
+      if (data.user) localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user));
+      return { success: true, user: data.user };
     }
 
     async login(email, password) {
       await this.init();
-
       const cleanEmail = String(email || '').trim().toLowerCase();
-      const adminCreds = this._getLocalAdminCreds();
+      const cleanPass = String(password || '');
 
-      // 1. Verificación prioritaria de cuenta Admin del estudio
-      if (cleanEmail === adminCreds.email.toLowerCase()) {
-        return this._localLogin(cleanEmail, password);
+      if (!cleanEmail || !cleanPass) {
+        throw new Error('Ingresá tu email y contraseña.');
       }
 
-      if (this.config.isConfigured) {
-        let res;
-        try {
-          const authUrl = `${this.config.supabaseUrl}/auth/v1/token?grant_type=password`;
-          res = await fetch(authUrl, {
-            method: 'POST',
-            headers: {
-              apikey: this.config.supabaseAnonKey,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ email: cleanEmail, password })
-          });
-        } catch (networkErr) {
-          console.warn('Supabase unreachable, trying local storage:', networkErr);
-          return this._localLogin(cleanEmail, password);
-        }
-
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          // Si la cuenta fue creada en el backend Node/local o aún no confirmó email en Supabase, verificar en _localLogin
-          return this._localLogin(cleanEmail, password);
-        }
-
-        localStorage.setItem(STORAGE_KEYS.TOKEN, data.access_token);
-        if (data.refresh_token) localStorage.setItem(STORAGE_KEYS.REFRESH, data.refresh_token);
-
-        // Consultar rol desde app_metadata firmado por Supabase Auth (y fallback a profiles)
-        let resolvedRole = data.user?.app_metadata?.role || null;
-        if (!resolvedRole) {
-          try {
-            const profRes = await fetch(`${this.config.supabaseUrl}/rest/v1/profiles?id=eq.${data.user.id}&select=role,full_name,phone`, {
-              headers: {
-                apikey: this.config.supabaseAnonKey,
-                Authorization: `Bearer ${data.access_token}`
-              }
-            });
-            if (profRes.ok) {
-              const profData = await profRes.json();
-              if (Array.isArray(profData) && profData[0]?.role) {
-                resolvedRole = profData[0].role;
-              }
-            }
-          } catch (e) {}
-        }
-
-        if (!resolvedRole) {
-          resolvedRole = (data.user.email.toLowerCase() === adminCreds.email.toLowerCase()) ? 'admin' : 'client';
-        }
-
-        const fullName = data.user?.user_metadata?.full_name || data.user?.user_metadata?.name || cleanEmail.split('@')[0];
-        const phone = data.user?.user_metadata?.phone || '';
-
-        const userObj = {
-          id: data.user.id,
-          name: fullName,
-          email: data.user.email,
-          phone: phone,
-          role: resolvedRole
-        };
-
-        localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(userObj));
-        return { success: true, user: userObj, mode: 'supabase' };
-      } else {
-        return this._localLogin(cleanEmail, password);
-      }
-    }
-
-    async _localLogin(email, password) {
-      const cleanEmail = String(email || '').trim().toLowerCase();
-      const adminCreds = this._getLocalAdminCreds();
-
-      // 1. Verificar si es el email de Administración
-      if (cleanEmail === adminCreds.email.toLowerCase()) {
-        if (password !== adminCreds.password) {
-          // Consultar también al backend por si la clave se cambió desde otro dispositivo
-          if (this.hasNodeBackend) {
-            const apiRes = await this._apiFetch('/api/auth/login', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email: cleanEmail, password })
-            }).catch(() => null);
-            if (apiRes && apiRes.ok) {
-              const apiData = await apiRes.json().catch(() => ({}));
-              if (apiData.user && apiData.user.role === 'admin') {
-                this._saveLocalAdminCreds({ email: cleanEmail, password });
-                localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(apiData.user));
-                localStorage.setItem(STORAGE_KEYS.TOKEN, apiData.token || ('nahi_admin_token_' + Date.now()));
-                return { success: true, user: apiData.user, mode: 'local' };
-              }
-            }
-          }
-          throw new Error('Contraseña de administrador incorrecta.');
-        }
-
-        const adminUser = {
-          id: adminCreds.id || 'admin_nahi',
-          name: adminCreds.name || 'Nahiara Ciamprone',
-          email: adminCreds.email,
-          role: 'admin'
-        };
-        const token = 'nahi_admin_token_' + Date.now();
-        localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(adminUser));
-        localStorage.setItem(STORAGE_KEYS.TOKEN, token);
-        return { success: true, user: adminUser, mode: 'local' };
-      }
-
-      // 2. Verificar cuenta de clienta registrada en localStorage
-      const usersStr = localStorage.getItem(STORAGE_KEYS.LOCAL_USERS) || '[]';
-      const users = JSON.parse(usersStr);
-      const found = users.find(u => String(u.email || '').toLowerCase() === cleanEmail);
-
-      if (found) {
-        if (found.password !== password) {
-          throw new Error('Contraseña incorrecta.');
-        }
-        const sessionUser = {
-          id: found.id,
-          name: found.name,
-          phone: found.phone || '',
-          email: found.email,
-          role: 'client'
-        };
-        const token = 'nahi_client_token_' + found.id + '_' + Date.now();
-        localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(sessionUser));
-        localStorage.setItem(STORAGE_KEYS.TOKEN, token);
-        return { success: true, user: sessionUser, mode: 'local' };
-      }
-
-      // 3. Consultar en el backend Node/Vercel por si la clienta se registró antes
+      // 1. Autenticación segura en servidor (verifica hash scrypt y devuelve JWT firmado HMAC-SHA256)
       if (this.hasNodeBackend) {
-        const apiRes = await this._apiFetch('/api/auth/login', {
+        const res = await this._apiFetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: cleanEmail, password })
-        }).catch(() => null);
-
-        if (apiRes) {
-          const apiData = await apiRes.json().catch(() => ({}));
-          if (apiRes.ok && apiData.user) {
-            users.push({
-              id: apiData.user.id,
-              name: apiData.user.name,
-              phone: apiData.user.phone || '',
-              email: apiData.user.email,
-              password,
-              role: 'client',
-              createdAt: new Date().toISOString()
-            });
-            localStorage.setItem(STORAGE_KEYS.LOCAL_USERS, JSON.stringify(users));
-            localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(apiData.user));
-            localStorage.setItem(STORAGE_KEYS.TOKEN, apiData.token || ('nahi_client_token_' + apiData.user.id + '_' + Date.now()));
-            return { success: true, user: apiData.user, mode: 'local' };
+          body: JSON.stringify({ email: cleanEmail, password: cleanPass })
+        });
+        if (res) {
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.token && data.user) {
+            localStorage.setItem(STORAGE_KEYS.TOKEN, data.token);
+            localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user));
+            return { success: true, user: data.user, mode: 'secure-jwt' };
           }
-          if (apiRes.status === 401) {
-            throw new Error(apiData.error || 'Contraseña incorrecta.');
+          if (res.status === 429) {
+            throw new Error(data.error || 'Demasiados intentos fallidos. Esperá unos minutos.');
           }
+          // Si falló con 401 en el backend Node y hay Supabase configurado (para cuentas creadas en Supabase Auth), probar Supabase
+          if (this.config.isConfigured && !cleanEmail.includes('admin@nahistudio.com')) {
+            try {
+              const sbRes = await fetch(`${this.config.supabaseUrl}/auth/v1/token?grant_type=password`, {
+                method: 'POST',
+                headers: {
+                  apikey: this.config.supabaseAnonKey,
+                  'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ email: cleanEmail, password: cleanPass })
+              });
+              const sbData = await sbRes.json().catch(() => ({}));
+              if (sbRes.ok && sbData.access_token && sbData.user) {
+                localStorage.setItem(STORAGE_KEYS.TOKEN, sbData.access_token);
+                if (sbData.refresh_token) localStorage.setItem(STORAGE_KEYS.REFRESH, sbData.refresh_token);
+                const role = sbData.user?.app_metadata?.role === 'admin' ? 'admin' : 'client';
+                const userObj = {
+                  id: sbData.user.id,
+                  name: sbData.user?.user_metadata?.full_name || cleanEmail.split('@')[0],
+                  email: sbData.user.email,
+                  phone: sbData.user?.user_metadata?.phone || '',
+                  role
+                };
+                localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(userObj));
+                return { success: true, user: userObj, mode: 'supabase' };
+              }
+            } catch (_) {}
+          }
+          throw new Error(data.error || 'Email o contraseña incorrectos.');
         }
       }
 
-      // Si no está registrada, exigir registro previo
-      throw new Error('No encontramos una cuenta con ese email. Registrate primero en la pestaña "Registrarse".');
+      throw new Error('No se pudo conectar con el servidor de autenticación.');
     }
 
     logout() {
@@ -818,12 +642,25 @@
       return true;
     }
 
+    _decodeJwtPayload(token) {
+      if (!token || typeof token !== 'string') return null;
+      const parts = token.split('.');
+      if (parts.length !== 3) return null;
+      try {
+        const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        return JSON.parse(atob(b64.padEnd(b64.length + (4 - b64.length % 4) % 4, '=')));
+      } catch (_) {
+        return null;
+      }
+    }
+
     isAuthenticated() {
       const user = this.getCurrentUser();
       const token = localStorage.getItem(STORAGE_KEYS.TOKEN) || '';
       if (!user || !user.email || !token) return false;
-      // Invalidar tokens viejos de modo demo sin contraseña (ej. demo_token_admin_nahi)
-      if (token.startsWith('demo_token_')) return false;
+      const payload = this._decodeJwtPayload(token);
+      if (!payload) return false;
+      if (payload.exp && payload.exp * 1000 <= Date.now()) return false;
       return true;
     }
 
@@ -831,7 +668,10 @@
       if (!this.isAuthenticated()) return false;
       const user = this.getCurrentUser();
       const token = localStorage.getItem(STORAGE_KEYS.TOKEN) || '';
-      return !!(user && user.role === 'admin' && (token.startsWith('nahi_admin_token_') || token.split('.').length === 3));
+      const payload = this._decodeJwtPayload(token);
+      if (!payload) return false;
+      const tokenRole = payload.role || payload.app_metadata?.role || '';
+      return !!(user && user.role === 'admin' && tokenRole === 'admin');
     }
 
     getCurrentUser() {
@@ -1132,11 +972,8 @@
 
       // Guardar siempre en local storage para disponibilidad offline inmediata
       this._saveLocalTurno(normalizedBooking);
-      if (isAutoConfirmed && normalizedBooking.date && normalizedBooking.time) {
-        this.toggleSlotCrossedOut(normalizedBooking.date, normalizedBooking.time, true).catch(() => {});
-      }
 
-      // 1. Enviar al servidor backend /api/turnos (persiste directo en Supabase)
+      // 1. Enviar al servidor backend /api/turnos (el servidor tacha automáticamente el horario y persiste en Supabase)
       let backendReached = false;
       try {
         const apiRes = await this._apiFetch('/api/turnos', {
