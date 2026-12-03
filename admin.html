@@ -377,6 +377,8 @@
           </button>
         </div>
 
+        <div id="appointments-wa-banner" class="hidden p-4 rounded-2xl bg-[#25D366]/15 border border-[#25D366]/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-white font-semibold"></div>
+
         <div id="appointments-container" class="space-y-3.5">
           <div class="py-12 text-center text-gray-400">
             <span class="material-symbols-outlined text-3xl animate-spin text-[#C7C7C7]">progress_activity</span>
@@ -2708,10 +2710,14 @@
 
               ${phoneClean ? `
                 <a href="https://wa.me/${phoneClean.startsWith('54') ? phoneClean : '549' + phoneClean}?text=${encodeURIComponent(
-          app.status === 'confirmed'
-            ? `¡Hola ${app.clientName}! 💕 Te escribo de Nahi Studio. Tu turno para ${serviceName} el día ${app.date} a las ${app.time} hs está CONFIRMADO (seña recibida). ¡Te esperamos!`
-            : `¡Hola ${app.clientName}! 💕 Te escribo de Nahi Studio por tu turno para ${serviceName} el día ${app.date} a las ${app.time} hs.`
-        )}" target="_blank" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-[#25D366]/20 hover:bg-[#25D366]/30 text-[#25D366] text-xs font-bold flex items-center gap-1 transition-all" title="Enviar WhatsApp a la clienta">
+          app.status === 'cancelled'
+            ? `Hola ${app.clientName} 👋 Te escribimos de Nahi Studio para avisarte que tu turno de *${serviceName}* (${app.date} a las ${app.time} hs) fue *CANCELADO*.${app.statusMessage ? '\n\n💬 ' + app.statusMessage : ''}`
+            : (app.statusMessage && app.statusMessage.includes('Movido')
+              ? `¡Hola ${app.clientName}! 💕 Te escribimos de Nahi Studio para avisarte que tu turno de *${serviceName}* se *MOVIÓ* para el día *${app.date}* a las *${app.time} hs*.\n\n💬 ${app.statusMessage}`
+              : (app.status === 'confirmed'
+                ? `¡Hola ${app.clientName}! 💕 Te escribimos de Nahi Studio. Tu turno para *${serviceName}* el día *${app.date}* a las *${app.time} hs* está *CONFIRMADO* (seña del 20% recibida). ¡Te esperamos en Espacio Muna!`
+                : `¡Hola ${app.clientName}! 💕 Te escribimos de Nahi Studio por tu turno para *${serviceName}* el día *${app.date}* a las *${app.time} hs*.`))
+        )}" target="_blank" rel="noopener noreferrer" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-[#25D366]/20 hover:bg-[#25D366]/30 text-[#25D366] text-xs font-bold flex items-center gap-1 transition-all" title="Enviar mensaje por WhatsApp a la clienta">
                   <span class="material-symbols-outlined text-base">chat</span>
                   <span>WhatsApp</span>
                 </a>
@@ -2788,13 +2794,30 @@
       }
     }
 
+    function showAdminWhatsAppBanner(labelText, waUrl) {
+      const banner = document.getElementById('appointments-wa-banner');
+      if (!banner) return;
+      banner.innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-[#25D366] text-lg">chat</span>
+          <span>${escHtml(labelText)}</span>
+        </div>
+        <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-bold uppercase tracking-wider shadow whitespace-nowrap">
+          <span class="material-symbols-outlined text-sm">send</span>
+          <span>Enviar Mensaje por WhatsApp</span>
+        </a>
+      `;
+      banner.classList.remove('hidden');
+      banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
     async function changeStatus(id, newStatus) {
       let cancelReason = '';
       const targetApp = allAppointments.find(a => a.id === id);
 
       if (newStatus === 'cancelled') {
-        const promptMsg = 'Escribí el mensaje de cancelación que verá la clienta en Mis Turnos (y por WhatsApp/Email):';
-        const userReason = prompt(promptMsg, 'Tu turno tuvo que ser cancelado. Por favor elegí un nuevo horario en la web o escribinos por WhatsApp para reprogramar.');
+        const promptMsg = 'Escribí el mensaje de cancelación para enviarle a la clienta por WhatsApp:';
+        const userReason = prompt(promptMsg, 'Tu turno tuvo que ser cancelado. Por favor elegí un nuevo horario en la web o coordinamos uno nuevo por acá.');
         if (userReason === null) return; // Canceló el cuadro de diálogo
         cancelReason = userReason.trim();
       }
@@ -2817,21 +2840,30 @@
         renderFiltered();
         loadPublishedDaysBoard();
 
-        // Si se confirma o cancela, ofrecer abrir WhatsApp directo a la clienta
+        // Enviar aviso automáticamente por WhatsApp directo a la clienta
         if (targetApp && targetApp.clientPhone) {
           const phoneClean = (targetApp.clientPhone || '').replace(/\D/g, '');
-          const intlPhone = phoneClean.startsWith('54') ? phoneClean : '549' + phoneClean;
-          const svcName = targetApp.service?.name || 'tu sesión';
+          if (phoneClean) {
+            const intlPhone = phoneClean.startsWith('54') ? phoneClean : '549' + phoneClean;
+            const svcName = targetApp.service?.name || 'tu sesión';
 
-          let waMsg = '';
-          if (newStatus === 'confirmed') {
-            waMsg = `¡Hola ${targetApp.clientName}! 💕 Te confirmo tu turno para *${svcName}* el día *${targetApp.date}* a las *${targetApp.time} hs* (seña del 20% recibida con éxito). ¡Te esperamos en el estudio!`;
-          } else if (newStatus === 'cancelled') {
-            waMsg = `Hola ${targetApp.clientName}. Te escribo de Nahi Studio para informarte que tu turno del ${targetApp.date} a las ${targetApp.time} hs fue cancelado${cancelReason ? ` (${cancelReason})` : ''}. Cualquier consulta avisanos por este medio.`;
-          }
+            let waMsg = '';
+            let bannerLabel = '';
+            if (newStatus === 'confirmed') {
+              waMsg = `¡Hola ${targetApp.clientName}! 💕 Te confirmamos tu turno en Nahi Studio para *${svcName}* el día *${targetApp.date}* a las *${targetApp.time} hs* (seña del 20% recibida). ¡Te esperamos en Espacio Muna! ✨`;
+              bannerLabel = `Turno de ${targetApp.clientName} confirmado. Aviso listo para enviar por WhatsApp:`;
+            } else if (newStatus === 'cancelled') {
+              waMsg = `Hola ${targetApp.clientName} 👋 Te escribimos de Nahi Studio para avisarte que tu turno de *${svcName}* del *${targetApp.date}* a las *${targetApp.time} hs* fue *CANCELADO*.\n\n💬 *Mensaje:* ${cancelReason || 'El horario quedó liberado, escribinos para coordinar un nuevo día.'}`;
+              bannerLabel = `Turno de ${targetApp.clientName} cancelado. Aviso listo para enviar por WhatsApp:`;
+            }
 
-          if (waMsg && confirm(`Turno ${newStatus === 'confirmed' ? 'confirmado' : 'cancelado'}. ¿Querés abrir WhatsApp ahora para avisarle a la clienta?`)) {
-            window.open(`https://wa.me/${intlPhone}?text=${encodeURIComponent(waMsg)}`, '_blank');
+            if (waMsg) {
+              const waUrl = `https://wa.me/${intlPhone}?text=${encodeURIComponent(waMsg)}`;
+              showAdminWhatsAppBanner(bannerLabel, waUrl);
+              try {
+                window.open(waUrl, '_blank', 'noopener,noreferrer');
+              } catch (_) {}
+            }
           }
         }
       } catch (e) {
@@ -5746,21 +5778,27 @@
         }
         renderFiltered();
         loadPublishedDaysBoard();
-        statusEl.textContent = '✓ ¡Turno movido y mensaje enviado a la ficha de la clienta!';
+        statusEl.textContent = '✓ ¡Turno movido! Abriendo WhatsApp para avisarle a la clienta...';
         statusEl.className = 'text-xs font-bold text-center text-[#25D366]';
+
+        let waUrl = '';
+        if (targetApp && targetApp.clientPhone) {
+          const phoneClean = (targetApp.clientPhone || '').replace(/\D/g, '');
+          if (phoneClean) {
+            const intlPhone = phoneClean.startsWith('54') ? phoneClean : '549' + phoneClean;
+            const svcName = targetApp.service?.name || 'tu sesión';
+            const waMsg = `¡Hola ${targetApp.clientName}! 💕 Te escribimos de Nahi Studio para avisarte que tu turno de *${svcName}* fue *MOVIDO / REPROGRAMADO*:\n\n📅 *Nueva fecha:* ${newDate}\n⏰ *Nuevo horario:* ${newTime} hs\n💬 *Mensaje:* ${message}`;
+            waUrl = `https://wa.me/${intlPhone}?text=${encodeURIComponent(waMsg)}`;
+            showAdminWhatsAppBanner(`Turno de ${targetApp.clientName} movido al ${newDate} (${newTime} hs). Enviá el aviso por WhatsApp:`, waUrl);
+            try {
+              window.open(waUrl, '_blank', 'noopener,noreferrer');
+            } catch (_) {}
+          }
+        }
 
         setTimeout(() => {
           closeAdminRescheduleModal();
-          if (targetApp && targetApp.clientPhone) {
-            const phoneClean = (targetApp.clientPhone || '').replace(/\D/g, '');
-            const intlPhone = phoneClean.startsWith('54') ? phoneClean : '549' + phoneClean;
-            const svcName = targetApp.service?.name || 'tu sesión';
-            const waMsg = `¡Hola ${targetApp.clientName}! 💕 Te escribimos de Nahi Studio para avisarte que tu turno de *${svcName}* se movió para el día *${newDate}* a las *${newTime} hs*.\n\n💬 *Mensaje:* ${message}`;
-            if (confirm('Turno reprogramado con éxito. ¿Querés abrir WhatsApp para enviarle este mensaje a la clienta también por chat?')) {
-              window.open(`https://wa.me/${intlPhone}?text=${encodeURIComponent(waMsg)}`, '_blank');
-            }
-          }
-        }, 700);
+        }, 400);
       } catch (err) {
         statusEl.textContent = err.message || 'Error al mover el turno.';
         statusEl.className = 'text-xs font-bold text-center text-red-400';
@@ -5866,7 +5904,8 @@
           </div>
         </div>
         <div>
-          <label class="block font-bold uppercase tracking-wider text-[#F1ECE5] mb-1">Mensaje de aviso para la clienta *</label>
+          <label class="block font-bold uppercase tracking-wider text-[#F1ECE5] mb-1">Mensaje de aviso para la clienta
+            *</label>
           <textarea id="resched-message" rows="3" required placeholder="Escribí el mensaje que verá la clienta..."
             class="w-full bg-[#111111] border border-white/15 focus:border-[#D4AF37] rounded-xl p-3 text-white focus:outline-none resize-none"></textarea>
         </div>
