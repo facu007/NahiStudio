@@ -145,11 +145,11 @@
       </button>
 
       <button type="button" id="tab-btn-emails" onclick="switchMainTab('emails')"
-        class="px-4 sm:px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold uppercase tracking-wider bg-[#181818] text-[#d8c4d6] border border-white/10 hover:border-[#C7C7C7]/50 hover:text-white flex items-center gap-2 transition-all whitespace-nowrap">
-        <span class="material-symbols-outlined text-base">mail</span>
-        <span>Emails</span>
+        class="px-4 sm:px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold uppercase tracking-wider bg-[#181818] text-[#d8c4d6] border border-white/10 hover:border-[#25D366]/50 hover:text-white flex items-center gap-2 transition-all whitespace-nowrap">
+        <span class="material-symbols-outlined text-base text-[#25D366]">chat</span>
+        <span>Mensajes WPP</span>
         <span id="email-provider-pill"
-          class="px-2 py-0.5 rounded-full bg-[#C7C7C7]/20 text-[#F1ECE5] text-[10px] font-black border border-[#C7C7C7]/40">Auto</span>
+          class="px-2 py-0.5 rounded-full bg-[#25D366]/20 text-[#25D366] text-[10px] font-black border border-[#25D366]/40">WPP</span>
       </button>
     </div>
 
@@ -840,29 +840,29 @@
 
     </div>
 
-    <!-- ================= SECCIÓN 4: EMAILS PERSONALIZADOS (RESERVA & CANCELACIÓN) ================= -->
+    <!-- ================= SECCIÓN 4: MENSAJES DE WHATSAPP (AVISO, CAMBIO & CANCELACIÓN) ================= -->
     <div id="section-emails" class="hidden space-y-6">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b border-white/10">
         <div>
           <h1 class="font-display text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-2">
-            <span>Emails Personalizados de Turnos</span>
-            <span class="text-[#C7C7C7] text-lg">♡</span>
+            <span class="material-symbols-outlined text-[#25D366] text-3xl">chat</span>
+            <span>Mensajes de WhatsApp (Aviso y Cancelación)</span>
           </h1>
           <p class="text-xs sm:text-sm text-[#d8c4d6] mt-0.5">
-            Personalizá el diseño y texto automático que recibe cada clienta al <strong>reservar</strong> o al
-            <strong>cancelar</strong> un turno.
+            Personalizá los textos automáticos de <strong>WhatsApp</strong> que se envían a cada clienta al
+            <strong>confirmar</strong>, <strong>mover</strong> o <strong>cancelar</strong> un turno.
           </p>
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
           <span id="email-status-banner"
-            class="px-3.5 py-1.5 rounded-full bg-[#1E1E1E] border border-[#C7C7C7]/40 text-xs font-bold text-[#F1ECE5]">
-            Verificando motor de correo...
+            class="px-3.5 py-1.5 rounded-full bg-[#25D366]/15 border border-[#25D366]/40 text-xs font-bold text-[#25D366]">
+            ● WhatsApp Activo
           </span>
           <button type="button" id="btn-save-email-templates" onclick="saveCustomEmailTemplates()"
-            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#8B2635] to-[#D4AF37] hover:brightness-110 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-[#8B2635]/40 active:scale-95 transition-all">
+            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#25D366] hover:bg-[#20ba59] text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-[#25D366]/30 active:scale-95 transition-all">
             <span class="material-symbols-outlined text-base">save</span>
-            <span>Guardar Plantillas</span>
+            <span>Guardar Mensajes WPP</span>
           </button>
         </div>
       </div>
@@ -871,245 +871,244 @@
       <div class="p-4 rounded-2xl bg-[#181818] border border-white/10 flex flex-wrap items-center gap-2 text-xs">
         <span class="font-bold text-[#F1ECE5] mr-1">Variables automáticas (clic para copiar):</span>
         <button type="button" onclick="copyEmailVar('{{nombre}}')"
-          class="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-[#8B2635]/20 border border-[#C7C7C7]/30 font-mono text-[#F1ECE5]">{{nombre}}</button>
+          class="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-[#25D366]/20 border border-[#C7C7C7]/30 font-mono text-[#F1ECE5]">{{nombre}}</button>
         <button type="button" onclick="copyEmailVar('{{primer_nombre}}')"
-          class="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-[#8B2635]/20 border border-[#C7C7C7]/30 font-mono text-[#F1ECE5]">{{primer_nombre}}</button>
+          class="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-[#25D366]/20 border border-[#C7C7C7]/30 font-mono text-[#F1ECE5]">{{primer_nombre}}</button>
         <button type="button" onclick="copyEmailVar('{{servicio}}')"
-          class="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-[#8B2635]/20 border border-[#C7C7C7]/30 font-mono text-[#F1ECE5]">{{servicio}}</button>
+          class="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-[#25D366]/20 border border-[#C7C7C7]/30 font-mono text-[#F1ECE5]">{{servicio}}</button>
         <button type="button" onclick="copyEmailVar('{{fecha}}')"
-          class="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-[#8B2635]/20 border border-[#C7C7C7]/30 font-mono text-[#F1ECE5]">{{fecha}}</button>
+          class="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-[#25D366]/20 border border-[#C7C7C7]/30 font-mono text-[#F1ECE5]">{{fecha}}</button>
         <button type="button" onclick="copyEmailVar('{{hora}}')"
-          class="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-[#8B2635]/20 border border-[#C7C7C7]/30 font-mono text-[#F1ECE5]">{{hora}}</button>
+          class="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-[#25D366]/20 border border-[#C7C7C7]/30 font-mono text-[#F1ECE5]">{{hora}}</button>
         <button type="button" onclick="copyEmailVar('{{precio}}')"
-          class="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-[#8B2635]/20 border border-[#C7C7C7]/30 font-mono text-[#F1ECE5]">{{precio}}</button>
+          class="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-[#25D366]/20 border border-[#C7C7C7]/30 font-mono text-[#F1ECE5]">{{precio}}</button>
         <button type="button" onclick="copyEmailVar('{{ubicacion}}')"
-          class="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-[#8B2635]/20 border border-[#C7C7C7]/30 font-mono text-[#F1ECE5]">{{ubicacion}}</button>
+          class="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-[#25D366]/20 border border-[#C7C7C7]/30 font-mono text-[#F1ECE5]">{{ubicacion}}</button>
+        <button type="button" onclick="copyEmailVar('{{motivo}}')"
+          class="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-[#25D366]/20 border border-[#C7C7C7]/30 font-mono text-[#F1ECE5]">{{motivo}}</button>
         <span id="copy-var-feedback" class="text-[11px] text-[#25D366] font-bold ml-2"></span>
       </div>
 
-      <!-- Editor + Vista Previa en Vivo -->
+      <!-- Editor + Vista Previa en Vivo estilo Chat WhatsApp -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <!-- Columna Izquierda: Formularios de Plantillas y SMTP -->
+        <!-- Columna Izquierda: Plantillas WPP + Configuración del Estudio -->
         <div class="lg:col-span-6 space-y-6">
-          <!-- Selector de Plantilla a Editar -->
+          <!-- Selector de Plantilla de WhatsApp -->
           <div class="bg-[#181818] rounded-3xl p-5 sm:p-6 border border-white/10 shadow-xl space-y-5">
-            <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
-              <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <div class="flex flex-wrap items-center gap-2">
                 <button type="button" id="tpl-tab-booking" onclick="switchEmailTemplateEditor('booking')"
-                  class="px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider bg-[#8B2635] text-white shadow">
-                  ✨ Email de Reserva
+                  class="px-3.5 py-2 rounded-full text-xs font-bold uppercase tracking-wider bg-[#25D366] text-white shadow">
+                  ✅ Aviso de Turno
+                </button>
+                <button type="button" id="tpl-tab-reschedule" onclick="switchEmailTemplateEditor('reschedule')"
+                  class="px-3.5 py-2 rounded-full text-xs font-bold uppercase tracking-wider bg-[#111111] text-[#d8c4d6] border border-white/10">
+                  📅 Cambio / Movido
                 </button>
                 <button type="button" id="tpl-tab-cancellation" onclick="switchEmailTemplateEditor('cancellation')"
-                  class="px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider bg-[#111111] text-[#d8c4d6] border border-white/10">
-                  🌸 Email de Cancelación
+                  class="px-3.5 py-2 rounded-full text-xs font-bold uppercase tracking-wider bg-[#111111] text-[#d8c4d6] border border-white/10">
+                  ❌ Cancelación
                 </button>
               </div>
+              <button type="button" onclick="restoreDefaultWhatsAppTemplate()"
+                class="text-[11px] text-[#C7C7C7] hover:text-white underline font-semibold">
+                Restaurar texto sugerido
+              </button>
             </div>
 
-            <!-- Campos Plantilla RESERVA -->
+            <!-- Plantilla WPP: AVISO DE TURNO / CONFIRMACIÓN -->
             <div id="editor-booking-fields" class="space-y-4">
               <label class="flex items-center gap-2.5 cursor-pointer text-xs font-bold text-white">
                 <input type="checkbox" id="tpl-booking-enabled" checked onchange="scheduleEmailPreviewRefresh()"
-                  class="accent-[#8B2635] w-4 h-4">
-                <span>Enviar email automáticamente cada vez que una clienta reserve turno</span>
+                  class="accent-[#25D366] w-4 h-4">
+                <span>Abrir WhatsApp automáticamente al confirmar un turno</span>
               </label>
 
-              <div class="space-y-1">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-[#F1ECE5]">Asunto del Correo
-                  (Reserva)</label>
-                <input type="text" id="tpl-booking-subject" oninput="scheduleEmailPreviewRefresh()"
-                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-[#C7C7C7]">
-              </div>
-
-              <div class="space-y-1">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-[#F1ECE5]">Título Principal</label>
-                <input type="text" id="tpl-booking-heading" oninput="scheduleEmailPreviewRefresh()"
-                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-[#C7C7C7]">
-              </div>
-
-              <div class="space-y-1">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-[#F1ECE5]">Mensaje de
-                  Bienvenida</label>
-                <textarea id="tpl-booking-intro" rows="3" oninput="scheduleEmailPreviewRefresh()"
-                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-[#C7C7C7]"></textarea>
-              </div>
-
-              <div class="space-y-1">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-[#F1ECE5]">Indicaciones Pre-Turno
-                  (Cuidados / Tolerancia / Seña)</label>
-                <textarea id="tpl-booking-tips" rows="4" oninput="scheduleEmailPreviewRefresh()"
-                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-[#C7C7C7]"></textarea>
-              </div>
-
-              <div class="space-y-1">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-[#F1ECE5]">Despedida al Pie</label>
-                <input type="text" id="tpl-booking-footer" oninput="scheduleEmailPreviewRefresh()"
-                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-[#C7C7C7]">
+              <div class="space-y-1.5">
+                <label class="text-[11px] font-bold uppercase tracking-wider text-[#25D366]">
+                  Mensaje de Aviso / Confirmación por WhatsApp
+                </label>
+                <textarea id="tpl-booking-wpp" rows="10" oninput="scheduleEmailPreviewRefresh()"
+                  placeholder="Escribí el mensaje de confirmación..."
+                  class="w-full bg-[#111111] border border-white/15 rounded-2xl px-4 py-3 text-xs sm:text-sm text-white font-sans leading-relaxed focus:outline-none focus:border-[#25D366]"></textarea>
+                <p class="text-[11px] text-gray-400">
+                  Tip de WhatsApp: usá <code class="text-white">*texto*</code> para <strong>negrita</strong> y
+                  <code class="text-white">_texto_</code> para <em>cursiva</em>.
+                </p>
               </div>
             </div>
 
-            <!-- Campos Plantilla CANCELACIÓN -->
+            <!-- Plantilla WPP: CAMBIO / REPROGRAMACIÓN -->
+            <div id="editor-reschedule-fields" class="hidden space-y-4">
+              <label class="flex items-center gap-2.5 cursor-pointer text-xs font-bold text-white">
+                <input type="checkbox" id="tpl-reschedule-enabled" checked onchange="scheduleEmailPreviewRefresh()"
+                  class="accent-[#25D366] w-4 h-4">
+                <span>Abrir WhatsApp automáticamente al mover o reprogramar un turno</span>
+              </label>
+
+              <div class="space-y-1.5">
+                <label class="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                  Mensaje de Aviso de Cambio / Reprogramación por WhatsApp
+                </label>
+                <textarea id="tpl-reschedule-wpp" rows="10" oninput="scheduleEmailPreviewRefresh()"
+                  placeholder="Escribí el mensaje de aviso cuando se mueve un turno..."
+                  class="w-full bg-[#111111] border border-white/15 rounded-2xl px-4 py-3 text-xs sm:text-sm text-white font-sans leading-relaxed focus:outline-none focus:border-[#25D366]"></textarea>
+                <p class="text-[11px] text-gray-400">
+                  La variable <code class="text-white">{{motivo}}</code> inserta el comentario que escribís al mover el turno.
+                </p>
+              </div>
+            </div>
+
+            <!-- Plantilla WPP: CANCELACIÓN -->
             <div id="editor-cancellation-fields" class="hidden space-y-4">
               <label class="flex items-center gap-2.5 cursor-pointer text-xs font-bold text-white">
                 <input type="checkbox" id="tpl-cancel-enabled" checked onchange="scheduleEmailPreviewRefresh()"
-                  class="accent-[#8B2635] w-4 h-4">
-                <span>Enviar email automáticamente al cancelar un turno (clienta o admin)</span>
+                  class="accent-[#25D366] w-4 h-4">
+                <span>Abrir WhatsApp automáticamente al cancelar un turno</span>
               </label>
 
-              <div class="space-y-1">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-[#F1ECE5]">Asunto del Correo
-                  (Cancelación)</label>
-                <input type="text" id="tpl-cancel-subject" oninput="scheduleEmailPreviewRefresh()"
-                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-[#C7C7C7]">
-              </div>
-
-              <div class="space-y-1">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-[#F1ECE5]">Título Principal</label>
-                <input type="text" id="tpl-cancel-heading" oninput="scheduleEmailPreviewRefresh()"
-                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-[#C7C7C7]">
-              </div>
-
-              <div class="space-y-1">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-[#F1ECE5]">Mensaje de Confirmación de
-                  Cancelación</label>
-                <textarea id="tpl-cancel-intro" rows="3" oninput="scheduleEmailPreviewRefresh()"
-                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-[#C7C7C7]"></textarea>
-              </div>
-
-              <div class="space-y-1">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-[#F1ECE5]">Invitación a
-                  Reprogramar</label>
-                <textarea id="tpl-cancel-rebook" rows="3" oninput="scheduleEmailPreviewRefresh()"
-                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-[#C7C7C7]"></textarea>
-              </div>
-
-              <div class="space-y-1">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-[#F1ECE5]">Despedida al Pie</label>
-                <input type="text" id="tpl-cancel-footer" oninput="scheduleEmailPreviewRefresh()"
-                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-[#C7C7C7]">
-              </div>
-            </div>
-
-            <div class="pt-3 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div class="space-y-1">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Ubicación mostrada en el
-                  correo</label>
-                <input type="text" id="tpl-studio-location" oninput="scheduleEmailPreviewRefresh()"
-                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#C7C7C7]">
-              </div>
-              <div class="flex items-end pb-1">
-                <label class="flex items-center gap-2 cursor-pointer text-xs text-[#d8c4d6]">
-                  <input type="checkbox" id="tpl-notify-admin" checked class="accent-[#8B2635] w-4 h-4">
-                  <span>Enviarme copia de aviso al correo del estudio</span>
+              <div class="space-y-1.5">
+                <label class="text-[11px] font-bold uppercase tracking-wider text-rose-300">
+                  Mensaje de Aviso de Cancelación por WhatsApp
                 </label>
+                <textarea id="tpl-cancel-wpp" rows="10" oninput="scheduleEmailPreviewRefresh()"
+                  placeholder="Escribí el mensaje de cancelación..."
+                  class="w-full bg-[#111111] border border-white/15 rounded-2xl px-4 py-3 text-xs sm:text-sm text-white font-sans leading-relaxed focus:outline-none focus:border-[#25D366]"></textarea>
+                <p class="text-[11px] text-gray-400">
+                  La variable <code class="text-white">{{motivo}}</code> inserta el motivo que escribís al cancelar el turno.
+                </p>
               </div>
             </div>
           </div>
 
-          <!-- Configuración de Envío Real (Gmail SMTP / Resend) -->
-          <div class="bg-[#181818] rounded-3xl p-5 sm:p-6 border border-white/10 shadow-xl space-y-4">
+          <!-- Configuración de WhatsApp del Estudio & Probador -->
+          <div class="bg-[#181818] rounded-3xl p-5 sm:p-6 border border-[#25D366]/30 shadow-xl space-y-4">
             <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
               <div>
                 <h3 class="font-display font-bold text-base sm:text-lg text-white flex items-center gap-2">
-                  <span class="material-symbols-outlined text-[#C7C7C7]">settings_ethernet</span>
-                  <span>Conexión de Correo Saliente (Gmail SMTP / Resend)</span>
+                  <span class="material-symbols-outlined text-[#25D366]">phone_iphone</span>
+                  <span>Datos de WhatsApp del Estudio</span>
                 </h3>
                 <p class="text-[11px] text-[#d8c4d6] mt-0.5">
-                  Usá tu cuenta de Gmail con una <strong>Contraseña de Aplicación de 16 letras</strong> (Google Account
-                  &gt; Seguridad &gt; Contraseñas de aplicaciones) para envío directo a la bandeja de tus clientas.
+                  El número configurado acá recibe los avisos de las clientas y se usa como firma en tus mensajes.
                 </p>
               </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div class="space-y-1 sm:col-span-2">
-                <label class="text-[11px] font-bold uppercase text-[#F1ECE5]">Nombre del Remitente (cómo lo ve la
-                  clienta)</label>
-                <input type="text" id="smtp-sender-name-input" value="Nahi Studio" placeholder="Nahi Studio"
-                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#C7C7C7]">
+              <div class="space-y-1">
+                <label class="text-[11px] font-bold uppercase text-[#25D366]">WhatsApp del Estudio (con cód. país)</label>
+                <input type="text" id="tpl-studio-whatsapp" placeholder="5492914491141" oninput="scheduleEmailPreviewRefresh()"
+                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#25D366]">
               </div>
               <div class="space-y-1">
-                <label class="text-[11px] font-bold uppercase text-[#F1ECE5]">Tu Correo Gmail / Usuario SMTP</label>
-                <input type="email" id="smtp-user-input" placeholder="nahistudio@gmail.com"
-                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#C7C7C7]">
-              </div>
-              <div class="space-y-1">
-                <label class="text-[11px] font-bold uppercase text-[#F1ECE5]">Contraseña de Aplicación Gmail</label>
-                <input type="password" id="smtp-pass-input" placeholder="xxxx xxxx xxxx xxxx"
-                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#C7C7C7]">
-              </div>
-              <div class="space-y-1">
-                <label class="text-[11px] font-bold uppercase text-gray-400">Servidor SMTP</label>
-                <input type="text" id="smtp-host-input" value="smtp.gmail.com"
-                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#C7C7C7]">
-              </div>
-              <div class="space-y-1">
-                <label class="text-[11px] font-bold uppercase text-gray-400">Puerto SMTP</label>
-                <input type="number" id="smtp-port-input" value="465"
-                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#C7C7C7]">
+                <label class="text-[11px] font-bold uppercase text-[#F1ECE5]">Nombre del Estudio</label>
+                <input type="text" id="tpl-studio-name" value="Nahi Studio" oninput="scheduleEmailPreviewRefresh()"
+                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#25D366]">
               </div>
               <div class="space-y-1 sm:col-span-2">
-                <label class="text-[11px] font-bold uppercase text-gray-400">Email del Admin (para recibir alertas de
-                  reservas)</label>
-                <input type="email" id="smtp-admin-email-input" placeholder="admin@nahistudio.com"
-                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#C7C7C7]">
+                <label class="text-[11px] font-bold uppercase text-[#F1ECE5]">Ubicación mostrada en los mensajes ({{ubicacion}})</label>
+                <input type="text" id="tpl-studio-location" oninput="scheduleEmailPreviewRefresh()"
+                  placeholder="Espacio Muna — Nahi Ciamprone Studio"
+                  class="w-full bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#25D366]">
               </div>
             </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <button type="button" id="btn-save-smtp" onclick="saveSmtpConfiguration()"
-                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1E1E1E] hover:bg-[#8B2635] text-[#F1ECE5] hover:text-white border border-[#C7C7C7]/50 text-xs font-bold uppercase tracking-wider transition-all">
-                <span class="material-symbols-outlined text-sm">key</span>
-                <span>Guardar Conexión de Correo</span>
-              </button>
-              <span id="smtp-save-feedback" class="text-xs font-bold text-[#25D366]"></span>
-            </div>
-
-            <!-- Probador Instantáneo -->
+            <!-- Probador Instantáneo por WhatsApp -->
             <div class="pt-4 border-t border-white/10 space-y-2.5">
-              <label class="text-xs font-bold text-white block">Enviar un Correo de Prueba Ahora:</label>
+              <label class="text-xs font-bold text-white block">Probar Mensaje Real en WhatsApp Ahora:</label>
               <div class="flex flex-col sm:flex-row gap-2">
-                <input type="email" id="test-email-to" placeholder="Ingresá un email para probar..."
-                  class="flex-1 bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#C7C7C7]">
-                <button type="button" onclick="triggerTestEmail('booking')"
-                  class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#8B2635] to-[#D4AF37] text-white text-xs font-bold whitespace-nowrap hover:brightness-110">
-                  Probar Reserva
+                <input type="tel" id="test-wpp-phone" placeholder="Ej: 5492914491141 (tu propio número)"
+                  class="flex-1 bg-[#111111] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#25D366]">
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="triggerTestWhatsApp('booking')"
+                  class="px-4 py-2 rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all">
+                  <span class="material-symbols-outlined text-sm">send</span>
+                  <span>Probar Aviso</span>
                 </button>
-                <button type="button" onclick="triggerTestEmail('cancellation')"
-                  class="px-4 py-2.5 rounded-xl bg-[#29141e] border border-rose-400/40 text-rose-200 text-xs font-bold whitespace-nowrap hover:bg-rose-600/30">
-                  Probar Cancelación
+                <button type="button" onclick="triggerTestWhatsApp('reschedule')"
+                  class="px-4 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 hover:bg-amber-500/30 text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all">
+                  <span class="material-symbols-outlined text-sm">event_repeat</span>
+                  <span>Probar Cambio</span>
+                </button>
+                <button type="button" onclick="triggerTestWhatsApp('cancellation')"
+                  class="px-4 py-2 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200 hover:bg-rose-500/30 text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all">
+                  <span class="material-symbols-outlined text-sm">cancel</span>
+                  <span>Probar Cancelación</span>
                 </button>
               </div>
-              <div id="test-email-result" class="text-xs text-[#F1ECE5]"></div>
+              <div id="test-email-result" class="text-xs text-[#25D366] font-semibold"></div>
             </div>
           </div>
         </div>
 
-        <!-- Columna Derecha: Vista Previa Real en Vivo + Historial -->
+        <!-- Columna Derecha: Vista Previa en Vivo estilo Chat WhatsApp + Historial -->
         <div class="lg:col-span-6 space-y-6">
-          <div class="bg-[#181818] rounded-3xl p-4 sm:p-5 border border-[#C7C7C7]/40 shadow-2xl space-y-3">
+          <div class="bg-[#181818] rounded-3xl p-4 sm:p-5 border border-[#25D366]/40 shadow-2xl space-y-3">
             <div class="flex items-center justify-between gap-2">
               <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-[#D4AF37]">Vista Previa en Vivo</span>
-                <p id="email-preview-subject" class="text-xs sm:text-sm font-bold text-white truncate max-w-md mt-0.5">
-                  Cargando asunto...</p>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-[#25D366]">Vista Previa en Vivo · WhatsApp</span>
+                <p id="email-preview-subject" class="text-xs sm:text-sm font-bold text-white mt-0.5">
+                  Así le llega el mensaje a tu clienta
+                </p>
               </div>
-              <span class="px-2.5 py-1 rounded-full bg-[#8B2635]/20 text-[#F1ECE5] text-[10px] font-black uppercase"
-                id="email-preview-badge">Reserva</span>
+              <span class="px-2.5 py-1 rounded-full bg-[#25D366]/20 text-[#25D366] border border-[#25D366]/40 text-[10px] font-black uppercase"
+                id="email-preview-badge">Aviso de Turno</span>
             </div>
 
-            <div class="rounded-2xl overflow-hidden border border-white/10 bg-[#111111]">
-              <iframe id="email-live-preview-frame" title="Vista previa del email personalizado"
-                class="w-full h-[540px] bg-[#111111]"></iframe>
+            <!-- Simulador de Chat WhatsApp -->
+            <div class="rounded-2xl overflow-hidden border border-white/10 bg-[#0b141a] shadow-inner">
+              <!-- Barra superior del chat -->
+              <div class="bg-[#202c33] px-4 py-3 flex items-center justify-between border-b border-white/5">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-full bg-[#25D366]/25 border border-[#25D366]/50 flex items-center justify-center text-[#25D366] font-bold text-sm">
+                    VG
+                  </div>
+                  <div>
+                    <p class="text-xs sm:text-sm font-bold text-white leading-tight">Valentina Gómez (Clienta)</p>
+                    <p class="text-[10px] text-[#8696a0]">en línea · Vista previa de WhatsApp</p>
+                  </div>
+                </div>
+                <span class="material-symbols-outlined text-[#8696a0] text-lg">more_vert</span>
+              </div>
+
+              <!-- Burbuja de mensaje enviado -->
+              <div class="p-4 sm:p-5 min-h-[290px] flex flex-col justify-end"
+                style="background-image: radial-gradient(rgba(255,255,255,0.03) 1px, transparent 0); background-size: 18px 18px;">
+                <div class="ml-auto max-w-[92%] bg-[#005c4b] text-[#e9edef] rounded-2xl rounded-tr-sm px-4 py-3 shadow-md space-y-1.5">
+                  <div id="wpp-live-preview-bubble" class="text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap break-words">
+                    Cargando vista previa...
+                  </div>
+                  <div class="flex items-center justify-end gap-1 text-[10px] text-[#8696a0]">
+                    <span id="wpp-preview-time">15:30</span>
+                    <span class="text-[#53bdeb] font-bold">✓✓</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Barra inferior de acciones rápidas -->
+              <div class="bg-[#202c33] px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/5">
+                <button type="button" onclick="copyWhatsAppPreviewText()"
+                  class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold flex items-center gap-1.5 transition-all">
+                  <span class="material-symbols-outlined text-sm">content_copy</span>
+                  <span>Copiar Texto</span>
+                </button>
+                <a id="wpp-preview-open-btn" href="https://wa.me/5492914491141" target="_blank" rel="noopener noreferrer"
+                  class="px-4 py-2 rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow">
+                  <span class="material-symbols-outlined text-sm">chat</span>
+                  <span>Abrir en WhatsApp</span>
+                </a>
+              </div>
             </div>
           </div>
 
-          <!-- Historial de Últimos Emails Enviados -->
+          <!-- Historial de Últimos Mensajes de WhatsApp -->
           <div class="bg-[#181818] rounded-3xl p-5 border border-white/10 shadow-xl space-y-3">
             <div class="flex items-center justify-between">
               <h3 class="font-display font-bold text-sm sm:text-base text-white flex items-center gap-2">
-                <span class="material-symbols-outlined text-[#C7C7C7] text-lg">history</span>
-                <span>Últimos Correos Generados / Enviados</span>
+                <span class="material-symbols-outlined text-[#25D366] text-lg">history</span>
+                <span>Últimos Avisos de WhatsApp</span>
               </h3>
               <button type="button" onclick="loadEmailSettingsSection()"
                 class="text-xs text-[#F1ECE5] hover:underline flex items-center gap-1">
@@ -1117,7 +1116,7 @@
               </button>
             </div>
             <div id="email-logs-list" class="space-y-2 max-h-64 overflow-y-auto pr-1 text-xs text-gray-400">
-              <p class="italic py-3 text-center">Todavía no hay envíos registrados.</p>
+              <p class="italic py-3 text-center">Todavía no hay avisos de WhatsApp registrados.</p>
             </div>
           </div>
         </div>
@@ -2709,14 +2708,12 @@
               ` : ''}
 
               ${phoneClean ? `
-                <a href="https://wa.me/${phoneClean.startsWith('54') ? phoneClean : '549' + phoneClean}?text=${encodeURIComponent(
+                <a href="https://wa.me/${normalizeAdminWaPhone(phoneClean)}?text=${encodeURIComponent(
           app.status === 'cancelled'
-            ? `Hola ${app.clientName} 👋 Te escribimos de Nahi Studio para avisarte que tu turno de *${serviceName}* (${app.date} a las ${app.time} hs) fue *CANCELADO*.${app.statusMessage ? '\n\n💬 ' + app.statusMessage : ''}`
+            ? renderAdminWhatsAppMessage('cancellation', app)
             : (app.statusMessage && app.statusMessage.includes('Movido')
-              ? `¡Hola ${app.clientName}! 💕 Te escribimos de Nahi Studio para avisarte que tu turno de *${serviceName}* se *MOVIÓ* para el día *${app.date}* a las *${app.time} hs*.\n\n💬 ${app.statusMessage}`
-              : (app.status === 'confirmed'
-                ? `¡Hola ${app.clientName}! 💕 Te escribimos de Nahi Studio. Tu turno para *${serviceName}* el día *${app.date}* a las *${app.time} hs* está *CONFIRMADO* (seña del 20% recibida). ¡Te esperamos en Espacio Muna!`
-                : `¡Hola ${app.clientName}! 💕 Te escribimos de Nahi Studio por tu turno para *${serviceName}* el día *${app.date}* a las *${app.time} hs*.`))
+              ? renderAdminWhatsAppMessage('reschedule', app)
+              : renderAdminWhatsAppMessage('booking', app))
         )}" target="_blank" rel="noopener noreferrer" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-[#25D366]/20 hover:bg-[#25D366]/30 text-[#25D366] text-xs font-bold flex items-center gap-1 transition-all" title="Enviar mensaje por WhatsApp a la clienta">
                   <span class="material-symbols-outlined text-base">chat</span>
                   <span>WhatsApp</span>
@@ -2840,29 +2837,44 @@
         renderFiltered();
         loadPublishedDaysBoard();
 
-        // Enviar aviso automáticamente por WhatsApp directo a la clienta
+        // Enviar aviso automáticamente por WhatsApp directo a la clienta usando las plantillas personalizadas
         if (targetApp && targetApp.clientPhone) {
-          const phoneClean = (targetApp.clientPhone || '').replace(/\D/g, '');
-          if (phoneClean) {
-            const intlPhone = phoneClean.startsWith('54') ? phoneClean : '549' + phoneClean;
-            const svcName = targetApp.service?.name || 'tu sesión';
-
+          const intlPhone = normalizeAdminWaPhone(targetApp.clientPhone);
+          if (intlPhone) {
             let waMsg = '';
             let bannerLabel = '';
+            let wppType = '';
+            let autoOpen = true;
+
             if (newStatus === 'confirmed') {
-              waMsg = `¡Hola ${targetApp.clientName}! 💕 Te confirmamos tu turno en Nahi Studio para *${svcName}* el día *${targetApp.date}* a las *${targetApp.time} hs* (seña del 20% recibida). ¡Te esperamos en Espacio Muna! ✨`;
+              wppType = 'booking';
+              waMsg = renderAdminWhatsAppMessage('booking', targetApp);
               bannerLabel = `Turno de ${targetApp.clientName} confirmado. Aviso listo para enviar por WhatsApp:`;
+              autoOpen = cachedWhatsAppTemplates?.booking?.enabled !== false;
             } else if (newStatus === 'cancelled') {
-              waMsg = `Hola ${targetApp.clientName} 👋 Te escribimos de Nahi Studio para avisarte que tu turno de *${svcName}* del *${targetApp.date}* a las *${targetApp.time} hs* fue *CANCELADO*.\n\n💬 *Mensaje:* ${cancelReason || 'El horario quedó liberado, escribinos para coordinar un nuevo día.'}`;
+              wppType = 'cancellation';
+              waMsg = renderAdminWhatsAppMessage('cancellation', targetApp, { reason: cancelReason });
               bannerLabel = `Turno de ${targetApp.clientName} cancelado. Aviso listo para enviar por WhatsApp:`;
+              autoOpen = cachedWhatsAppTemplates?.cancellation?.enabled !== false;
             }
 
             if (waMsg) {
               const waUrl = `https://wa.me/${intlPhone}?text=${encodeURIComponent(waMsg)}`;
               showAdminWhatsAppBanner(bannerLabel, waUrl);
-              try {
-                window.open(waUrl, '_blank', 'noopener,noreferrer');
-              } catch (_) {}
+              if (window.MicaBackend?.whatsapp?.logMessage) {
+                window.MicaBackend.whatsapp.logMessage({
+                  type: wppType,
+                  to: intlPhone,
+                  clientName: targetApp.clientName,
+                  text: waMsg,
+                  waUrl
+                }).catch(() => { });
+              }
+              if (autoOpen) {
+                try {
+                  window.open(waUrl, '_blank', 'noopener,noreferrer');
+                } catch (_) {}
+              }
             }
           }
         }
@@ -4215,66 +4227,152 @@
       }, 'image/png');
     }
 
-    // ================= GESTIÓN DE EMAILS PERSONALIZADOS =================
+    // ================= GESTIÓN DE MENSAJES DE WHATSAPP (AVISO, CAMBIO Y CANCELACIÓN) =================
+    const DEFAULT_WPP_TEMPLATES = {
+      studioName: 'Nahi Studio',
+      studioLocation: 'Espacio Muna — Nahi Ciamprone Studio',
+      studioWhatsapp: '5492914491141',
+      booking: {
+        enabled: true,
+        whatsappText: '¡Hola {{primer_nombre}}! 💕 Te escribimos de *{{estudio}}*.\n\n✅ Tu turno quedó *CONFIRMADO*:\n💅 *Servicio:* {{servicio}}\n📅 *Fecha:* {{fecha}}\n⏰ *Horario:* {{hora}}\n💳 *Valor:* {{precio}} (seña del 20% recibida)\n📍 *Ubicación:* {{ubicacion}}\n\n✨ *Indicaciones:* tolerancia máxima de 15 min. ¡Te esperamos! 🖤'
+      },
+      reschedule: {
+        enabled: true,
+        whatsappText: '¡Hola {{primer_nombre}}! 💕 Te escribimos de *{{estudio}}* para avisarte que tu turno de *{{servicio}}* fue *MOVIDO / REPROGRAMADO*:\n\n📅 *Nueva fecha:* {{fecha}}\n⏰ *Nuevo horario:* {{hora}}\n📍 *Ubicación:* {{ubicacion}}\n💬 *Mensaje:* {{motivo}}\n\n¡Cualquier consulta nos escribís por acá! ✨'
+      },
+      cancellation: {
+        enabled: true,
+        whatsappText: 'Hola {{primer_nombre}} 👋 Te escribimos de *{{estudio}}* para avisarte que tu turno fue *CANCELADO*:\n\n💅 *Servicio:* {{servicio}}\n📅 *Fecha:* {{fecha}}\n⏰ *Horario:* {{hora}}\n💬 *Motivo:* {{motivo}}\n\nEl horario quedó liberado. Cuando quieras coordinar un nuevo día, podés reservar en la web o respondernos por acá ♡'
+      }
+    };
+
     let activeEmailEditorTab = 'booking';
     let emailPreviewDebounce = null;
     let cachedEmailLogs = [];
+    let cachedWhatsAppTemplates = JSON.parse(JSON.stringify(DEFAULT_WPP_TEMPLATES));
+    let lastPreviewWhatsAppText = '';
+
+    function normalizeAdminWaPhone(phone) {
+      const digits = String(phone || '').replace(/\D/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('54')) return digits;
+      return '549' + digits.replace(/^0+/, '');
+    }
+
+    function formatWhatsAppMarkdownHtml(text) {
+      return escHtml(text || '')
+        .replace(/\*([^*\n]+)\*/g, '<strong class="text-white font-bold">$1</strong>')
+        .replace(/_([^_\n]+)_/g, '<em class="italic">$1</em>')
+        .replace(/\n/g, '<br/>');
+    }
+
+    function renderAdminWhatsAppMessage(type, app, extra = {}) {
+      const tplRoot = cachedWhatsAppTemplates || DEFAULT_WPP_TEMPLATES;
+      const tKey = type === 'cancellation' ? 'cancellation' : (type === 'reschedule' ? 'reschedule' : 'booking');
+      const cfg = (tplRoot[tKey] && tplRoot[tKey].whatsappText)
+        ? tplRoot[tKey]
+        : DEFAULT_WPP_TEMPLATES[tKey];
+
+      const fullName = String(app?.clientName || 'Clienta').trim();
+      const firstName = fullName.split(/\s+/)[0] || fullName;
+      const svcName = app?.service?.name || app?.serviceName || 'tu sesión';
+      const priceNum = Number(app?.price ?? app?.service?.price ?? 0) || 0;
+      const priceDisplay = priceNum > 0 ? '$' + priceNum.toLocaleString('es-AR') : 'A confirmar';
+      const timeRaw = String(app?.time || '').slice(0, 5);
+      const timeDisplay = timeRaw ? `${timeRaw} hs` : 'A confirmar';
+      const defaultMotivo = tKey === 'cancellation'
+        ? 'El horario quedó liberado, escribinos para coordinar un nuevo día.'
+        : (tKey === 'reschedule' ? 'Horario actualizado desde Nahi Studio.' : '');
+
+      const vars = {
+        nombre: fullName,
+        primer_nombre: firstName,
+        servicio: svcName,
+        fecha: app?.date || 'Fecha a confirmar',
+        hora: timeDisplay,
+        precio: priceDisplay,
+        estudio: tplRoot.studioName || 'Nahi Studio',
+        ubicacion: tplRoot.studioLocation || 'Espacio Muna — Nahi Ciamprone Studio',
+        motivo: String(extra.reason || extra.message || app?.statusMessage || defaultMotivo).trim()
+      };
+
+      const rawText = cfg.whatsappText || DEFAULT_WPP_TEMPLATES[tKey].whatsappText;
+      return rawText.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, k) => vars[k] !== undefined ? vars[k] : '').trim();
+    }
 
     function copyEmailVar(token) {
       if (navigator.clipboard) {
         navigator.clipboard.writeText(token).catch(() => { });
       }
+      // Insertar también en el textarea activo si está visible
+      const activeId = activeEmailEditorTab === 'cancellation'
+        ? 'tpl-cancel-wpp'
+        : (activeEmailEditorTab === 'reschedule' ? 'tpl-reschedule-wpp' : 'tpl-booking-wpp');
+      const ta = document.getElementById(activeId);
+      if (ta && !ta.closest('.hidden')) {
+        const start = ta.selectionStart ?? ta.value.length;
+        const end = ta.selectionEnd ?? ta.value.length;
+        ta.value = ta.value.slice(0, start) + token + ta.value.slice(end);
+        ta.focus();
+        ta.setSelectionRange(start + token.length, start + token.length);
+        scheduleEmailPreviewRefresh();
+      }
       const fb = document.getElementById('copy-var-feedback');
       if (fb) {
-        fb.textContent = `Copiado: ${token}`;
+        fb.textContent = `Insertado / copiado: ${token}`;
         setTimeout(() => { fb.textContent = ''; }, 2000);
       }
     }
 
     function switchEmailTemplateEditor(type) {
-      activeEmailEditorTab = type === 'cancellation' ? 'cancellation' : 'booking';
-      const btnBook = document.getElementById('tpl-tab-booking');
-      const btnCancel = document.getElementById('tpl-tab-cancellation');
-      const fieldsBook = document.getElementById('editor-booking-fields');
-      const fieldsCancel = document.getElementById('editor-cancellation-fields');
-      const badge = document.getElementById('email-preview-badge');
+      activeEmailEditorTab = type === 'cancellation' ? 'cancellation' : (type === 'reschedule' ? 'reschedule' : 'booking');
+      const tabs = {
+        booking: { btn: 'tpl-tab-booking', fields: 'editor-booking-fields', label: 'Aviso de Turno', activeCls: 'px-3.5 py-2 rounded-full text-xs font-bold uppercase tracking-wider bg-[#25D366] text-white shadow' },
+        reschedule: { btn: 'tpl-tab-reschedule', fields: 'editor-reschedule-fields', label: 'Cambio / Movido', activeCls: 'px-3.5 py-2 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-500 text-black shadow' },
+        cancellation: { btn: 'tpl-tab-cancellation', fields: 'editor-cancellation-fields', label: 'Cancelación', activeCls: 'px-3.5 py-2 rounded-full text-xs font-bold uppercase tracking-wider bg-rose-600 text-white shadow' }
+      };
+      const inactiveCls = 'px-3.5 py-2 rounded-full text-xs font-bold uppercase tracking-wider bg-[#111111] text-[#d8c4d6] border border-white/10 hover:text-white';
 
-      if (activeEmailEditorTab === 'booking') {
-        if (btnBook) btnBook.className = 'px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider bg-[#8B2635] text-white shadow';
-        if (btnCancel) btnCancel.className = 'px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider bg-[#111111] text-[#d8c4d6] border border-white/10';
-        if (fieldsBook) fieldsBook.classList.remove('hidden');
-        if (fieldsCancel) fieldsCancel.classList.add('hidden');
-        if (badge) badge.textContent = 'Reserva';
-      } else {
-        if (btnCancel) btnCancel.className = 'px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider bg-[#8B2635] text-white shadow';
-        if (btnBook) btnBook.className = 'px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider bg-[#111111] text-[#d8c4d6] border border-white/10';
-        if (fieldsCancel) fieldsCancel.classList.remove('hidden');
-        if (fieldsBook) fieldsBook.classList.add('hidden');
-        if (badge) badge.textContent = 'Cancelación';
-      }
+      Object.entries(tabs).forEach(([key, cfg]) => {
+        const btn = document.getElementById(cfg.btn);
+        const fields = document.getElementById(cfg.fields);
+        if (btn) btn.className = key === activeEmailEditorTab ? cfg.activeCls : inactiveCls;
+        if (fields) fields.classList.toggle('hidden', key !== activeEmailEditorTab);
+      });
+
+      const badge = document.getElementById('email-preview-badge');
+      if (badge) badge.textContent = tabs[activeEmailEditorTab].label;
 
       refreshLiveEmailPreview();
     }
 
+    function restoreDefaultWhatsAppTemplate() {
+      const tKey = activeEmailEditorTab;
+      const mapId = tKey === 'cancellation' ? 'tpl-cancel-wpp' : (tKey === 'reschedule' ? 'tpl-reschedule-wpp' : 'tpl-booking-wpp');
+      const el = document.getElementById(mapId);
+      if (el) {
+        el.value = DEFAULT_WPP_TEMPLATES[tKey].whatsappText;
+        refreshLiveEmailPreview();
+      }
+    }
+
     function collectEmailTemplatesFromForm() {
       return {
-        studioLocation: document.getElementById('tpl-studio-location')?.value || 'Zona Hospital Penna - Villa Cerrito, Bahía Blanca',
-        notifyAdmin: Boolean(document.getElementById('tpl-notify-admin')?.checked),
+        studioName: (document.getElementById('tpl-studio-name')?.value || 'Nahi Studio').trim(),
+        studioLocation: (document.getElementById('tpl-studio-location')?.value || 'Espacio Muna — Nahi Ciamprone Studio').trim(),
+        studioWhatsapp: (document.getElementById('tpl-studio-whatsapp')?.value || '5492914491141').trim(),
+        notifyAdmin: true,
         booking: {
           enabled: Boolean(document.getElementById('tpl-booking-enabled')?.checked),
-          subject: document.getElementById('tpl-booking-subject')?.value || '',
-          heading: document.getElementById('tpl-booking-heading')?.value || '',
-          intro: document.getElementById('tpl-booking-intro')?.value || '',
-          tips: document.getElementById('tpl-booking-tips')?.value || '',
-          footerNote: document.getElementById('tpl-booking-footer')?.value || ''
+          whatsappText: document.getElementById('tpl-booking-wpp')?.value || DEFAULT_WPP_TEMPLATES.booking.whatsappText
+        },
+        reschedule: {
+          enabled: Boolean(document.getElementById('tpl-reschedule-enabled')?.checked),
+          whatsappText: document.getElementById('tpl-reschedule-wpp')?.value || DEFAULT_WPP_TEMPLATES.reschedule.whatsappText
         },
         cancellation: {
           enabled: Boolean(document.getElementById('tpl-cancel-enabled')?.checked),
-          subject: document.getElementById('tpl-cancel-subject')?.value || '',
-          heading: document.getElementById('tpl-cancel-heading')?.value || '',
-          intro: document.getElementById('tpl-cancel-intro')?.value || '',
-          rebookMessage: document.getElementById('tpl-cancel-rebook')?.value || '',
-          footerNote: document.getElementById('tpl-cancel-footer')?.value || ''
+          whatsappText: document.getElementById('tpl-cancel-wpp')?.value || DEFAULT_WPP_TEMPLATES.cancellation.whatsappText
         }
       };
     }
@@ -4283,43 +4381,72 @@
       if (emailPreviewDebounce) clearTimeout(emailPreviewDebounce);
       emailPreviewDebounce = setTimeout(() => {
         refreshLiveEmailPreview();
-      }, 280);
+      }, 150);
     }
 
     async function refreshLiveEmailPreview() {
-      try {
-        const templates = collectEmailTemplatesFromForm();
-        const res = await window.MicaBackend.emails.preview(activeEmailEditorTab, templates);
-        const subjEl = document.getElementById('email-preview-subject');
-        const frame = document.getElementById('email-live-preview-frame');
-        if (subjEl && res.subject) subjEl.textContent = res.subject;
-        if (frame && res.html) frame.srcdoc = res.html;
-      } catch (e) { }
+      const templates = collectEmailTemplatesFromForm();
+      cachedWhatsAppTemplates = {
+        ...cachedWhatsAppTemplates,
+        ...templates,
+        booking: { ...(cachedWhatsAppTemplates.booking || {}), ...templates.booking },
+        reschedule: { ...(cachedWhatsAppTemplates.reschedule || {}), ...templates.reschedule },
+        cancellation: { ...(cachedWhatsAppTemplates.cancellation || {}), ...templates.cancellation }
+      };
+
+      const sampleApp = {
+        clientName: 'Valentina Gómez',
+        serviceName: 'Esculpidas & Nail Art Editorial',
+        date: new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 10),
+        time: '15:30',
+        price: 28000
+      };
+      const sampleExtra = {
+        reason: activeEmailEditorTab === 'cancellation'
+          ? 'Reprogramación solicitada con anticipación.'
+          : (activeEmailEditorTab === 'reschedule' ? 'Movimos tu turno 30 minutos para atenderte mejor.' : '')
+      };
+
+      const renderedText = renderAdminWhatsAppMessage(activeEmailEditorTab, sampleApp, sampleExtra);
+      lastPreviewWhatsAppText = renderedText;
+
+      const bubble = document.getElementById('wpp-live-preview-bubble');
+      const timeEl = document.getElementById('wpp-preview-time');
+      const openBtn = document.getElementById('wpp-preview-open-btn');
+      const now = new Date();
+
+      if (bubble) bubble.innerHTML = formatWhatsAppMarkdownHtml(renderedText);
+      if (timeEl) timeEl.textContent = now.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+      if (openBtn) {
+        const testPhone = (document.getElementById('test-wpp-phone')?.value || templates.studioWhatsapp || '5492914491141').trim();
+        const intl = normalizeAdminWaPhone(testPhone) || '5492914491141';
+        openBtn.href = `https://wa.me/${intl}?text=${encodeURIComponent(renderedText)}`;
+      }
+    }
+
+    function copyWhatsAppPreviewText() {
+      if (!lastPreviewWhatsAppText) return;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(lastPreviewWhatsAppText).catch(() => { });
+      }
+      const resEl = document.getElementById('test-email-result');
+      if (resEl) {
+        resEl.textContent = '✓ Texto copiado al portapapeles listo para pegar en WhatsApp.';
+        setTimeout(() => { resEl.textContent = ''; }, 3000);
+      }
     }
 
     function updateEmailProviderBadges(provider) {
       const pill = document.getElementById('email-provider-pill');
       const banner = document.getElementById('email-status-banner');
-      if (!provider) return;
-
-      if (provider.configured) {
-        if (pill) {
-          pill.textContent = 'Activo';
-          pill.className = 'px-2 py-0.5 rounded-full bg-[#25D366]/20 text-[#25D366] text-[10px] font-black border border-[#25D366]/40';
-        }
-        if (banner) {
-          banner.textContent = `● ${provider.label}`;
-          banner.className = 'px-3.5 py-1.5 rounded-full bg-[#25D366]/15 border border-[#25D366]/40 text-xs font-bold text-[#25D366]';
-        }
-      } else {
-        if (pill) {
-          pill.textContent = 'Vista Previa';
-          pill.className = 'px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-black border border-amber-500/40';
-        }
-        if (banner) {
-          banner.textContent = `● ${provider.label}`;
-          banner.className = 'px-3.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-xs font-bold text-amber-300';
-        }
+      const waLabel = provider?.label || 'WhatsApp Activo';
+      if (pill) {
+        pill.textContent = 'WPP';
+        pill.className = 'px-2 py-0.5 rounded-full bg-[#25D366]/20 text-[#25D366] text-[10px] font-black border border-[#25D366]/40';
+      }
+      if (banner) {
+        banner.textContent = `● ${waLabel}`;
+        banner.className = 'px-3.5 py-1.5 rounded-full bg-[#25D366]/15 border border-[#25D366]/40 text-xs font-bold text-[#25D366]';
       }
     }
 
@@ -4328,35 +4455,43 @@
       const list = document.getElementById('email-logs-list');
       if (!list) return;
       if (!cachedEmailLogs.length) {
-        list.innerHTML = '<p class="italic py-3 text-center text-gray-500">Todavía no se registraron correos enviados.</p>';
+        list.innerHTML = '<p class="italic py-3 text-center text-gray-500">Todavía no se registraron avisos de WhatsApp.</p>';
         return;
       }
 
       list.innerHTML = cachedEmailLogs.map((log, idx) => {
-        const isBook = log.type === 'booking';
-        const statusColor = log.status === 'sent'
-          ? 'text-[#25D366]'
-          : (log.status === 'error' ? 'text-red-400' : 'text-amber-300');
-        const statusLabel = log.status === 'sent'
-          ? 'Enviado'
-          : (log.status === 'error' ? 'Error' : 'Vista Previa');
+        const isCancel = log.type === 'cancellation';
+        const isResched = log.type === 'reschedule';
+        const badgeCls = isCancel
+          ? 'bg-rose-500/20 text-rose-300'
+          : (isResched ? 'bg-amber-500/20 text-amber-300' : 'bg-[#25D366]/20 text-[#25D366]');
+        const badgeText = isCancel ? 'Cancelación' : (isResched ? 'Movido' : 'Aviso Turno');
         const dateStr = log.createdAt ? new Date(log.createdAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+        const targetDisplay = escHtml(log.clientName ? `${log.clientName} (${log.to || ''})` : (log.to || 'WhatsApp'));
+        const safePreview = escHtml((log.text || log.subject || '').replace(/\n/g, ' ').slice(0, 85));
 
         return `
           <div class="p-3 rounded-xl bg-[#111111] border border-white/10 flex items-center justify-between gap-3">
             <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${isBook ? 'bg-[#8B2635]/20 text-[#F1ECE5]' : 'bg-rose-500/20 text-rose-300'}">
-                  ${isBook ? 'Reserva' : 'Cancelación'}
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${badgeCls}">
+                  ${badgeText}
                 </span>
-                <span class="font-bold text-white truncate">${log.to}</span>
-                <span class="text-[10px] font-bold ${statusColor}">• ${statusLabel}</span>
+                <span class="font-bold text-white truncate">${targetDisplay}</span>
+                <span class="text-[10px] font-bold text-[#25D366]">• WhatsApp</span>
               </div>
-              <p class="text-[11px] text-gray-400 truncate mt-0.5">${log.subject || ''} (${dateStr})</p>
+              <p class="text-[11px] text-gray-400 truncate mt-0.5">${safePreview} (${dateStr})</p>
             </div>
-            <button type="button" onclick="previewLoggedEmail(${idx})" class="px-2.5 py-1.5 rounded-lg bg-[#1E1E1E] hover:bg-[#8B2635] text-[#F1ECE5] hover:text-white text-[11px] font-bold whitespace-nowrap transition-all">
-              Ver
-            </button>
+            ${log.waUrl ? `
+              <a href="${log.waUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-[#25D366]/20 hover:bg-[#25D366] text-[#25D366] hover:text-white text-[11px] font-bold whitespace-nowrap transition-all flex items-center gap-1">
+                <span class="material-symbols-outlined text-xs">chat</span>
+                <span>Abrir</span>
+              </a>
+            ` : `
+              <button type="button" onclick="previewLoggedEmail(${idx})" class="px-2.5 py-1.5 rounded-lg bg-[#1E1E1E] hover:bg-[#25D366] text-[#F1ECE5] hover:text-white text-[11px] font-bold whitespace-nowrap transition-all">
+                Ver
+              </button>
+            `}
           </div>
         `;
       }).join('');
@@ -4365,14 +4500,13 @@
     function previewLoggedEmail(idx) {
       const item = cachedEmailLogs[idx];
       if (!item) return;
-      const frame = document.getElementById('email-live-preview-frame');
-      const subjEl = document.getElementById('email-preview-subject');
-      if (subjEl) subjEl.textContent = item.subject || '';
-      if (frame && item.html) {
-        frame.srcdoc = item.html;
-        frame.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      } else if (item.previewUrl) {
-        window.open(item.previewUrl, '_blank');
+      const bubble = document.getElementById('wpp-live-preview-bubble');
+      if (bubble && (item.text || item.subject)) {
+        bubble.innerHTML = formatWhatsAppMarkdownHtml(item.text || item.subject);
+        bubble.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      if (item.waUrl) {
+        window.open(item.waUrl, '_blank', 'noopener,noreferrer');
       }
     }
 
@@ -4381,39 +4515,51 @@
         const data = await window.MicaBackend.emails.getSettings();
         const t = data.templates || {};
         const b = t.booking || {};
+        const r = t.reschedule || {};
         const c = t.cancellation || {};
         const p = data.provider || {};
 
-        document.getElementById('tpl-booking-enabled').checked = b.enabled !== false;
-        document.getElementById('tpl-booking-subject').value = b.subject || '';
-        document.getElementById('tpl-booking-heading').value = b.heading || '';
-        document.getElementById('tpl-booking-intro').value = b.intro || '';
-        document.getElementById('tpl-booking-tips').value = b.tips || '';
-        document.getElementById('tpl-booking-footer').value = b.footerNote || '';
+        cachedWhatsAppTemplates = {
+          studioName: t.studioName || DEFAULT_WPP_TEMPLATES.studioName,
+          studioLocation: t.studioLocation || DEFAULT_WPP_TEMPLATES.studioLocation,
+          studioWhatsapp: t.studioWhatsapp || p.studioWhatsapp || DEFAULT_WPP_TEMPLATES.studioWhatsapp,
+          booking: {
+            enabled: b.enabled !== false,
+            whatsappText: b.whatsappText || DEFAULT_WPP_TEMPLATES.booking.whatsappText
+          },
+          reschedule: {
+            enabled: r.enabled !== false,
+            whatsappText: r.whatsappText || DEFAULT_WPP_TEMPLATES.reschedule.whatsappText
+          },
+          cancellation: {
+            enabled: c.enabled !== false,
+            whatsappText: c.whatsappText || DEFAULT_WPP_TEMPLATES.cancellation.whatsappText
+          }
+        };
 
-        document.getElementById('tpl-cancel-enabled').checked = c.enabled !== false;
-        document.getElementById('tpl-cancel-subject').value = c.subject || '';
-        document.getElementById('tpl-cancel-heading').value = c.heading || '';
-        document.getElementById('tpl-cancel-intro').value = c.intro || '';
-        document.getElementById('tpl-cancel-rebook').value = c.rebookMessage || '';
-        document.getElementById('tpl-cancel-footer').value = c.footerNote || '';
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+        const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
 
-        document.getElementById('tpl-studio-location').value = t.studioLocation || '';
-        document.getElementById('tpl-notify-admin').checked = t.notifyAdmin !== false;
+        setChk('tpl-booking-enabled', cachedWhatsAppTemplates.booking.enabled);
+        setVal('tpl-booking-wpp', cachedWhatsAppTemplates.booking.whatsappText);
+        setChk('tpl-reschedule-enabled', cachedWhatsAppTemplates.reschedule.enabled);
+        setVal('tpl-reschedule-wpp', cachedWhatsAppTemplates.reschedule.whatsappText);
+        setChk('tpl-cancel-enabled', cachedWhatsAppTemplates.cancellation.enabled);
+        setVal('tpl-cancel-wpp', cachedWhatsAppTemplates.cancellation.whatsappText);
 
-        const extractedSender = p.emailFrom ? (p.emailFrom.match(/^"([^"]+)"/) || [])[1] : '';
-        document.getElementById('smtp-sender-name-input').value = extractedSender || 'Nahi Studio';
-        document.getElementById('smtp-user-input').value = p.smtpUser || '';
-        document.getElementById('smtp-pass-input').value = p.hasSmtpPass ? '••••••••' : '';
-        document.getElementById('smtp-host-input').value = p.smtpHost || 'smtp.gmail.com';
-        document.getElementById('smtp-port-input').value = p.smtpPort || 465;
-        document.getElementById('smtp-admin-email-input').value = p.adminEmail || '';
+        setVal('tpl-studio-name', cachedWhatsAppTemplates.studioName);
+        setVal('tpl-studio-location', cachedWhatsAppTemplates.studioLocation);
+        setVal('tpl-studio-whatsapp', cachedWhatsAppTemplates.studioWhatsapp);
+        const testPhoneEl = document.getElementById('test-wpp-phone');
+        if (testPhoneEl && !testPhoneEl.value) {
+          testPhoneEl.value = cachedWhatsAppTemplates.studioWhatsapp;
+        }
 
         updateEmailProviderBadges(p);
         renderEmailLogs(data.logs || []);
         await refreshLiveEmailPreview();
       } catch (e) {
-        console.warn('Error cargando sección de emails:', e);
+        console.warn('Error cargando sección de Mensajes WPP:', e);
       }
     }
 
@@ -4424,70 +4570,65 @@
       btn.innerHTML = '<span>Guardando...</span>';
       try {
         const payload = collectEmailTemplatesFromForm();
-        await window.MicaBackend.emails.saveTemplates(payload);
+        const res = await window.MicaBackend.emails.saveTemplates(payload);
+        cachedWhatsAppTemplates = { ...cachedWhatsAppTemplates, ...payload };
+        if (res && res.provider) updateEmailProviderBadges(res.provider);
         await refreshLiveEmailPreview();
-        btn.innerHTML = '<span class="material-symbols-outlined text-base">check_circle</span><span>¡Plantillas Guardadas!</span>';
+        renderFiltered();
+        btn.innerHTML = '<span class="material-symbols-outlined text-base">check_circle</span><span>¡Mensajes WPP Guardados!</span>';
         setTimeout(() => { btn.innerHTML = prevHtml; }, 2200);
       } catch (err) {
-        alert('Error guardando plantillas: ' + err.message);
+        alert('Error guardando plantillas de WhatsApp: ' + err.message);
         btn.innerHTML = prevHtml;
       } finally {
         btn.disabled = false;
       }
     }
 
-    async function saveSmtpConfiguration() {
-      const fb = document.getElementById('smtp-save-feedback');
-      const senderName = (document.getElementById('smtp-sender-name-input')?.value || 'Nahi Studio').trim().replace(/"/g, '') || 'Nahi Studio';
-      const smtpUser = document.getElementById('smtp-user-input').value.trim();
-      const smtpPass = document.getElementById('smtp-pass-input').value.trim();
-      const smtpHost = document.getElementById('smtp-host-input').value.trim() || 'smtp.gmail.com';
-      const smtpPort = Number(document.getElementById('smtp-port-input').value || 465);
-      const adminEmail = document.getElementById('smtp-admin-email-input').value.trim() || smtpUser;
-
-      try {
-        const res = await window.MicaBackend.emails.saveProvider({
-          smtpHost,
-          smtpPort,
-          smtpUser,
-          smtpPass,
-          emailFrom: smtpUser ? `"${senderName}" <${smtpUser}>` : `"${senderName}" <nahistudio@gmail.com>`,
-          adminEmail
-        });
-        updateEmailProviderBadges(res.provider);
-        if (fb) {
-          fb.textContent = res.provider?.configured ? '✓ ¡Correo conectado y listo!' : '✓ Configuración actualizada';
-          setTimeout(() => { fb.textContent = ''; }, 3500);
-        }
-      } catch (err) {
-        alert('Error guardando conexión SMTP: ' + err.message);
-      }
-    }
-
-    async function triggerTestEmail(type) {
-      const toInput = document.getElementById('test-email-to');
+    async function triggerTestWhatsApp(type) {
+      const phoneInput = document.getElementById('test-wpp-phone');
       const resultEl = document.getElementById('test-email-result');
-      const to = toInput ? toInput.value.trim() : '';
-      if (!to) {
-        if (toInput) toInput.focus();
-        if (resultEl) resultEl.textContent = 'Ingresá un correo de destino arriba para enviar la prueba.';
+      const rawPhone = (phoneInput?.value || document.getElementById('tpl-studio-whatsapp')?.value || '').trim();
+      const intlPhone = normalizeAdminWaPhone(rawPhone);
+      if (!intlPhone) {
+        if (phoneInput) phoneInput.focus();
+        if (resultEl) resultEl.textContent = 'Ingresá un número de WhatsApp válido (ej: 5492914491141).';
         return;
       }
 
-      if (resultEl) resultEl.textContent = 'Enviando correo personalizado de prueba...';
-      try {
-        await window.MicaBackend.emails.saveTemplates(collectEmailTemplatesFromForm());
-        const res = await window.MicaBackend.emails.sendTest(to, type);
-        await loadEmailSettingsSection();
-        if (res.sent) {
-          resultEl.innerHTML = `✅ Correo real enviado con éxito a <strong>${to}</strong>. Revisá tu bandeja de entrada.`;
-        } else if (res.previewUrl) {
-          resultEl.innerHTML = `✨ Correo generado en Modo Vista Previa para <strong>${to}</strong>. <a href="${res.previewUrl}" target="_blank" class="underline font-bold text-[#C7C7C7]">Abrir correo en navegador ↗</a>`;
-        } else {
-          resultEl.textContent = `✓ Correo de prueba procesado para ${to}.`;
-        }
-      } catch (err) {
-        if (resultEl) resultEl.textContent = '❌ Error: ' + err.message;
+      // Guardar y sincronizar la plantilla actual antes de probar
+      const payload = collectEmailTemplatesFromForm();
+      cachedWhatsAppTemplates = { ...cachedWhatsAppTemplates, ...payload };
+      window.MicaBackend.emails.saveTemplates(payload).catch(() => { });
+
+      const sampleApp = {
+        clientName: 'Valentina Gómez (Prueba)',
+        serviceName: 'Esculpidas & Nail Art Editorial',
+        date: new Date(Date.now() + 86400000 * 2).toISOString().slice(0, 10),
+        time: '16:00',
+        price: 28000
+      };
+      const sampleExtra = {
+        reason: type === 'cancellation'
+          ? 'Ejemplo de aviso de cancelación por WhatsApp.'
+          : (type === 'reschedule' ? 'Ejemplo de aviso de cambio de horario por WhatsApp.' : '')
+      };
+      const text = renderAdminWhatsAppMessage(type, sampleApp, sampleExtra);
+      const waUrl = `https://wa.me/${intlPhone}?text=${encodeURIComponent(text)}`;
+
+      if (window.MicaBackend?.whatsapp?.logMessage) {
+        window.MicaBackend.whatsapp.logMessage({
+          type,
+          to: intlPhone,
+          clientName: 'Prueba Admin',
+          text,
+          waUrl
+        }).then(() => loadEmailSettingsSection()).catch(() => { });
+      }
+
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+      if (resultEl) {
+        resultEl.innerHTML = `✅ WhatsApp abierto hacia <strong>+${intlPhone}</strong>. <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="underline text-white ml-1">Volver a abrir ↗</a>`;
       }
     }
 
@@ -5783,16 +5924,25 @@
 
         let waUrl = '';
         if (targetApp && targetApp.clientPhone) {
-          const phoneClean = (targetApp.clientPhone || '').replace(/\D/g, '');
-          if (phoneClean) {
-            const intlPhone = phoneClean.startsWith('54') ? phoneClean : '549' + phoneClean;
-            const svcName = targetApp.service?.name || 'tu sesión';
-            const waMsg = `¡Hola ${targetApp.clientName}! 💕 Te escribimos de Nahi Studio para avisarte que tu turno de *${svcName}* fue *MOVIDO / REPROGRAMADO*:\n\n📅 *Nueva fecha:* ${newDate}\n⏰ *Nuevo horario:* ${newTime} hs\n💬 *Mensaje:* ${message}`;
+          const intlPhone = normalizeAdminWaPhone(targetApp.clientPhone);
+          if (intlPhone) {
+            const waMsg = renderAdminWhatsAppMessage('reschedule', targetApp, { message });
             waUrl = `https://wa.me/${intlPhone}?text=${encodeURIComponent(waMsg)}`;
             showAdminWhatsAppBanner(`Turno de ${targetApp.clientName} movido al ${newDate} (${newTime} hs). Enviá el aviso por WhatsApp:`, waUrl);
-            try {
-              window.open(waUrl, '_blank', 'noopener,noreferrer');
-            } catch (_) {}
+            if (window.MicaBackend?.whatsapp?.logMessage) {
+              window.MicaBackend.whatsapp.logMessage({
+                type: 'reschedule',
+                to: intlPhone,
+                clientName: targetApp.clientName,
+                text: waMsg,
+                waUrl
+              }).catch(() => { });
+            }
+            if (cachedWhatsAppTemplates?.reschedule?.enabled !== false) {
+              try {
+                window.open(waUrl, '_blank', 'noopener,noreferrer');
+              } catch (_) {}
+            }
           }
         }
 
@@ -5825,7 +5975,7 @@
       loadAdminPaymentInfo();
       loadSiteContentAdmin();
       loadBackendAdminStatus();
-      window.MicaBackend.emails.getSettings().then(d => updateEmailProviderBadges(d.provider)).catch(() => { });
+      loadEmailSettingsSection().then(() => renderFiltered()).catch(() => { });
     });
   </script>
 

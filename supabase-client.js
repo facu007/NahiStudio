@@ -221,6 +221,13 @@
         sendTest: this.sendTestEmail.bind(this),
         resendForAppointment: this.resendAppointmentEmail.bind(this)
       };
+      this.whatsapp = {
+        getPublicTemplates: this.getPublicWhatsAppTemplates.bind(this),
+        getSettings: this.getEmailSettings.bind(this),
+        saveTemplates: this.saveEmailTemplates.bind(this),
+        preview: this.previewEmailTemplate.bind(this),
+        logMessage: this.logWhatsAppMessage.bind(this)
+      };
       this.content = {
         getDefaults: this.getDefaultSiteContent.bind(this),
         getAll: this.getSiteContent.bind(this),
@@ -2931,33 +2938,65 @@
     }
 
     // =========================================================================
-    // EMAILS PERSONALIZADOS DE RESERVA Y CANCELACIÓN
+    // MENSAJES PERSONALIZADOS DE WHATSAPP (AVISO, REPROGRAMACIÓN Y CANCELACIÓN)
     // =========================================================================
     _getDefaultEmailTemplates() {
-      try {
-        const raw = localStorage.getItem('mica_email_templates');
-        if (raw) return JSON.parse(raw);
-      } catch (_) {}
-      return {
-        studioLocation: 'Zona Hospital Penna - Villa Cerrito, Bahía Blanca',
+      const defaults = {
+        studioName: 'Nahi Studio',
+        studioLocation: 'Espacio Muna — Nahi Ciamprone Studio',
+        studioWhatsapp: '5492914491141',
+        studioInstagram: '@nahi.ciamprone',
         notifyAdmin: true,
         booking: {
           enabled: true,
-          subject: '✨ ¡Tu turno está confirmado, {{primer_nombre}}! — Nahi Studio',
-          heading: '¡Te esperamos, {{primer_nombre}}! ♡',
-          intro: 'Tu reserva para {{servicio}} quedó agendada con éxito. Acá tenés todos los detalles de tu cita:',
-          tips: '• Asistí con los ojos limpios y sin máscara de pestañas ni delineador.\n• Tolerancia máxima de espera: 15 minutos.\n• Si necesitás reprogramar o cancelar, avisame con al menos 24 hs de anticipación.',
-          footerNote: '¡Gracias por confiar tu mirada a Nahi Studio!'
+          whatsappText: '¡Hola {{primer_nombre}}! 💕 Te escribimos de *{{estudio}}*.\n\n✅ Tu turno quedó *CONFIRMADO*:\n💅 *Servicio:* {{servicio}}\n📅 *Fecha:* {{fecha}}\n⏰ *Horario:* {{hora}}\n💳 *Valor:* {{precio}} (seña del 20% recibida)\n📍 *Ubicación:* {{ubicacion}}\n\n✨ *Indicaciones:* tolerancia máxima de 15 min. ¡Te esperamos! 🖤'
+        },
+        reschedule: {
+          enabled: true,
+          whatsappText: '¡Hola {{primer_nombre}}! 💕 Te escribimos de *{{estudio}}* para avisarte que tu turno de *{{servicio}}* fue *MOVIDO / REPROGRAMADO*:\n\n📅 *Nueva fecha:* {{fecha}}\n⏰ *Nuevo horario:* {{hora}}\n📍 *Ubicación:* {{ubicacion}}\n💬 *Mensaje:* {{motivo}}\n\n¡Cualquier consulta nos escribís por acá! ✨'
         },
         cancellation: {
           enabled: true,
-          subject: '🌸 Tu turno fue cancelado, {{primer_nombre}} — Nahi Studio',
-          heading: 'Turno cancelado, {{primer_nombre}}',
-          intro: 'Te confirmamos que tu turno para {{servicio}} del día {{fecha}} a las {{hora}} hs fue cancelado.',
-          rebookMessage: '¡Cuando quieras volver a agendar tu mirada, vas a poder elegir un nuevo horario disponible desde nuestra web! ♡',
-          footerNote: 'Nahi Studio • Estudio de Miradas en Bahía Blanca'
+          whatsappText: 'Hola {{primer_nombre}} 👋 Te escribimos de *{{estudio}}* para avisarte que tu turno fue *CANCELADO*:\n\n💅 *Servicio:* {{servicio}}\n📅 *Fecha:* {{fecha}}\n⏰ *Horario:* {{hora}}\n💬 *Motivo:* {{motivo}}\n\nEl horario quedó liberado. Cuando quieras coordinar un nuevo día, podés reservar en la web o respondernos por acá ♡'
         }
       };
+      try {
+        const raw = localStorage.getItem('nahi_whatsapp_templates') || localStorage.getItem('mica_email_templates');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            ...defaults,
+            ...parsed,
+            booking: { ...defaults.booking, ...(parsed.booking || {}) },
+            reschedule: { ...defaults.reschedule, ...(parsed.reschedule || {}) },
+            cancellation: { ...defaults.cancellation, ...(parsed.cancellation || {}) }
+          };
+        }
+      } catch (_) {}
+      return defaults;
+    }
+
+    async getPublicWhatsAppTemplates() {
+      await this.init();
+      const res = await this._apiFetch('/api/whatsapp/templates');
+      if (res && res.ok) {
+        const data = await res.json().catch(() => null);
+        if (data) return data;
+      }
+      return this._getDefaultEmailTemplates();
+    }
+
+    async logWhatsAppMessage(entry) {
+      await this.init();
+      try {
+        const res = await this._apiFetch('/api/whatsapp/log', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(entry || {})
+        });
+        if (res && res.ok) return await res.json();
+      } catch (_) {}
+      return null;
     }
 
     async getEmailSettings() {
@@ -2966,12 +3005,14 @@
       if (res && res.ok) {
         return await res.json();
       }
+      const defaults = this._getDefaultEmailTemplates();
       return {
-        templates: this._getDefaultEmailTemplates(),
+        templates: defaults,
         provider: {
-          configured: false,
-          mode: 'static',
-          label: 'Modo Estático (Iniciá node server.js para envío SMTP)'
+          configured: true,
+          mode: 'whatsapp',
+          label: `WhatsApp Activo (+${String(defaults.studioWhatsapp || '5492914491141').replace(/\D/g, '')})`,
+          studioWhatsapp: defaults.studioWhatsapp || '5492914491141'
         },
         logs: []
       };
@@ -2980,6 +3021,7 @@
     async saveEmailTemplates(templates) {
       await this.init();
       try {
+        localStorage.setItem('nahi_whatsapp_templates', JSON.stringify(templates));
         localStorage.setItem('mica_email_templates', JSON.stringify(templates));
       } catch (_) {}
       const res = await this._apiFetch('/api/email/templates', {
@@ -2989,7 +3031,7 @@
       });
       if (!res) return { success: true, templates };
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Error guardando plantillas de email');
+      if (!res.ok) throw new Error(data.error || 'Error guardando plantillas de WhatsApp');
       return data;
     }
 
@@ -3000,9 +3042,9 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(providerConfig)
       });
-      if (!res) throw new Error('Iniciá el servidor local (node server.js) para configurar las credenciales SMTP.');
+      if (!res) throw new Error('Iniciá el servidor local (node server.js) para actualizar esta configuración.');
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Error guardando credenciales SMTP');
+      if (!res.ok) throw new Error(data.error || 'Error guardando configuración');
       return data;
     }
 
@@ -3016,26 +3058,30 @@
       if (res && res.ok) {
         return await res.json();
       }
-      // Vista previa instantánea en el cliente si server.js no está corriendo
+      // Vista previa instantánea local
       const t = templates || this._getDefaultEmailTemplates();
-      const cfg = (type === 'cancellation' ? t.cancellation : t.booking) || {};
+      const tKey = type === 'cancellation' ? 'cancellation' : (type === 'reschedule' ? 'reschedule' : 'booking');
+      const cfg = t[tKey] || this._getDefaultEmailTemplates()[tKey] || {};
       const vars = {
         nombre: 'Valentina Gómez',
         primer_nombre: 'Valentina',
-        servicio: 'Volumen Híbrido Glam',
-        fecha: 'Viernes 14 de Noviembre',
-        hora: '15:30',
-        precio: '$34.000',
-        ubicacion: t.studioLocation || 'Bahía Blanca',
-        motivo: 'Reprogramación solicitada'
+        servicio: 'Esculpidas & Nail Art Editorial',
+        fecha: 'viernes 14 de noviembre',
+        hora: '15:30 hs',
+        precio: '$28.000',
+        estudio: t.studioName || 'Nahi Studio',
+        ubicacion: t.studioLocation || 'Espacio Muna — Nahi Ciamprone Studio',
+        motivo: tKey === 'cancellation'
+          ? 'Reprogramación solicitada con anticipación.'
+          : (tKey === 'reschedule' ? 'Movimos tu turno 30 minutos para atenderte mejor.' : '')
       };
-      const rep = (s) => String(s || '').replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, k) => vars[k] || '');
-      const subject = rep(cfg.subject);
-      const heading = rep(cfg.heading);
-      const intro = rep(cfg.intro);
+      const whatsappText = String(cfg.whatsappText || '').replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, k) => vars[k] || '');
+      const cleanNum = String(t.studioWhatsapp || '5492914491141').replace(/\D/g, '');
+      const intlNum = cleanNum.startsWith('54') ? cleanNum : '549' + cleanNum;
       return {
-        subject,
-        html: `<div style="background:#0d0a0f;color:#f8eef6;font-family:sans-serif;padding:28px;border-radius:18px;border:1px solid #ff3e9655;"><h2 style="color:#ffaed8;margin-top:0;">${heading}</h2><p style="line-height:1.6;color:#d8c4d6;">${intro}</p><div style="background:#19121d;padding:16px;border-radius:12px;margin:16px 0;font-size:14px;"><p><strong>Tratamiento:</strong> ${vars.servicio}</p><p><strong>Fecha:</strong> ${vars.fecha} — ${vars.hora} hs</p><p><strong>Ubicación:</strong> ${vars.ubicacion}</p></div></div>`
+        type: tKey,
+        whatsappText,
+        waUrl: `https://wa.me/${intlNum}?text=${encodeURIComponent(whatsappText)}`
       };
     }
 

@@ -1993,25 +1993,33 @@ async function handleApiRequest(req, res, pathname, queryParams) {
         }
       }
 
-      // Enviar email personalizado de reserva si la clienta ingresó su correo
-      const reqOrigin = req.headers.origin || `http://${req.headers.host || `localhost:${port}`}`;
-      let emailNotification = { skipped: true };
-      if (email && String(email).includes('@')) {
-        emailNotification = await mailer.sendAppointmentEmail({
-          supabase,
-          type: 'booking',
-          appointment: {
-            ...createdAppointment,
-            serviceName: serviceName || null
-          },
-          baseUrl: reqOrigin
-        });
-      }
+      // Generar aviso por WhatsApp con las plantillas configuradas del estudio
+      let whatsappNotification = null;
+      try {
+        const wppTemplates = await mailer.getEmailTemplates(supabase);
+        const wppVars = mailer.buildAppointmentVars({ ...createdAppointment, serviceName: serviceName || null }, wppTemplates);
+        const wppText = mailer.buildWhatsAppMessage({ type: 'booking', templates: wppTemplates, vars: wppVars });
+        const targetPhone = createdAppointment.client_phone || phone || '';
+        const wppUrl = mailer.buildWhatsAppUrl(targetPhone, wppText);
+        whatsappNotification = { channel: 'whatsapp', type: 'booking', to: targetPhone, text: wppText, waUrl: wppUrl };
+        if (targetPhone) {
+          mailer.appendEmailLog({
+            channel: 'whatsapp',
+            type: 'booking',
+            to: targetPhone,
+            clientName: createdAppointment.client_name || name || 'Clienta',
+            subject: wppText.slice(0, 90),
+            text: wppText,
+            waUrl: wppUrl,
+            status: 'ready'
+          });
+        }
+      } catch (_) {}
 
       return sendJson(res, 201, {
         success: true,
         appointment: createdAppointment,
-        emailNotification,
+        whatsappNotification,
         mode: supabase ? 'supabase' : 'local'
       });
     } catch (err) {
@@ -2158,15 +2166,6 @@ async function handleApiRequest(req, res, pathname, queryParams) {
 
         if (!error && data && data.length > 0) {
           updatedRecord = { ...data[0], internal_notes: formattedMsg || data[0].internal_notes || '' };
-          if (newStatus === 'cancelled' && (!prevRow || prevRow.status !== 'cancelled') && updatedRecord.client_email) {
-            emailNotification = await mailer.sendAppointmentEmail({
-              supabase,
-              type: 'cancellation',
-              appointment: updatedRecord,
-              baseUrl: reqOrigin,
-              extra: { cancelReason: formattedMsg, cancelledBy }
-            });
-          }
         }
       }
 
@@ -2174,7 +2173,6 @@ async function handleApiRequest(req, res, pathname, queryParams) {
       if (found) {
         if (!prevDate) prevDate = found.appointment_date || found.date;
         if (!prevTime) prevTime = String(found.start_time || found.time || '').slice(0, 5);
-        const wasCancelled = found.status === 'cancelled';
         found.status = newStatus;
         if (isReschedule) {
           found.appointment_date = newDate;
@@ -2193,15 +2191,6 @@ async function handleApiRequest(req, res, pathname, queryParams) {
         saveAppointmentsData(localDatabase.appointments);
         if (!updatedRecord) {
           updatedRecord = found;
-          if (newStatus === 'cancelled' && !wasCancelled && found.client_email) {
-            emailNotification = await mailer.sendAppointmentEmail({
-              supabase,
-              type: 'cancellation',
-              appointment: found,
-              baseUrl: reqOrigin,
-              extra: { cancelReason: formattedMsg, cancelledBy }
-            });
-          }
         }
       }
 
@@ -2229,10 +2218,37 @@ async function handleApiRequest(req, res, pathname, queryParams) {
       } catch (_) {}
 
       if (updatedRecord) {
+        let whatsappNotification = null;
+        try {
+          const wppType = newStatus === 'cancelled' ? 'cancellation' : (isReschedule ? 'reschedule' : 'booking');
+          const wppTemplates = await mailer.getEmailTemplates(supabase);
+          const wppVars = mailer.buildAppointmentVars(updatedRecord, wppTemplates, {
+            cancelReason: cancelReason || formattedMsg || '',
+            cancelledBy
+          });
+          const wppText = mailer.buildWhatsAppMessage({ type: wppType, templates: wppTemplates, vars: wppVars });
+          const clientPhone = updatedRecord.client_phone || updatedRecord.clientPhone || '';
+          const wppUrl = mailer.buildWhatsAppUrl(clientPhone, wppText);
+          whatsappNotification = { channel: 'whatsapp', type: wppType, to: clientPhone, text: wppText, waUrl: wppUrl };
+          if (clientPhone && (newStatus === 'cancelled' || isReschedule || newStatus === 'confirmed')) {
+            mailer.appendEmailLog({
+              channel: 'whatsapp',
+              type: wppType,
+              to: clientPhone,
+              clientName: updatedRecord.client_name || updatedRecord.clientName || 'Clienta',
+              subject: wppText.slice(0, 90),
+              text: wppText,
+              waUrl: wppUrl,
+              status: 'ready'
+            });
+          }
+        } catch (_) {}
+
         return sendJson(res, 200, {
           success: true,
           appointment: updatedRecord,
           statusMessage: formattedMsg,
+          whatsappNotification,
           emailNotification
         });
       }
@@ -3491,20 +3507,65 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 22. GET /api/email/settings (Solo Admin)
+  // 21b. GET /api/whatsapp/templates (Público de solo lectura: plantillas y WhatsApp del estudio)
+  if (req.method === 'GET' && pathname === '/api/whatsapp/templates') {
+    try {
+      const t = await mailer.getEmailTemplates(supabase);
+      return sendJson(res, 200, {
+        studioName: t.studioName,
+        studioLocation: t.studioLocation,
+        studioWhatsapp: t.studioWhatsapp,
+        studioInstagram: t.studioInstagram,
+        booking: { enabled: t.booking?.enabled !== false, whatsappText: t.booking?.whatsappText || mailer.DEFAULT_EMAIL_TEMPLATES.booking.whatsappText },
+        reschedule: { enabled: t.reschedule?.enabled !== false, whatsappText: t.reschedule?.whatsappText || mailer.DEFAULT_EMAIL_TEMPLATES.reschedule.whatsappText },
+        cancellation: { enabled: t.cancellation?.enabled !== false, whatsappText: t.cancellation?.whatsappText || mailer.DEFAULT_EMAIL_TEMPLATES.cancellation.whatsappText }
+      });
+    } catch (err) {
+      return sendJson(res, 500, { error: err.message });
+    }
+  }
+
+  // 21c. POST /api/whatsapp/log (Solo Admin: registrar envío de mensaje de WhatsApp en historial)
+  if (req.method === 'POST' && pathname === '/api/whatsapp/log') {
+    if (!(await requireAdmin(req, res))) return;
+    try {
+      const body = await parseJsonBody(req);
+      const log = mailer.appendEmailLog({
+        channel: 'whatsapp',
+        type: body.type === 'cancellation' ? 'cancellation' : (body.type === 'reschedule' ? 'reschedule' : 'booking'),
+        to: String(body.to || '').trim(),
+        clientName: String(body.clientName || 'Clienta').trim(),
+        subject: String(body.text || '').slice(0, 90),
+        text: String(body.text || ''),
+        waUrl: String(body.waUrl || ''),
+        status: 'sent'
+      });
+      return sendJson(res, 200, { success: true, log });
+    } catch (err) {
+      return sendJson(res, 500, { error: err.message });
+    }
+  }
+
+  // 22. GET /api/email/settings (Solo Admin — Plantillas y configuración de mensajes WhatsApp)
   if (req.method === 'GET' && pathname === '/api/email/settings') {
     if (!(await requireAdmin(req, res))) return;
     try {
       const templates = await mailer.getEmailTemplates(supabase);
-      const provider = mailer.getProviderStatus(templates);
-      const logs = mailer.loadEmailLogs().slice(0, 20);
+      const cleanWa = mailer.normalizeWhatsAppPhone(templates.studioWhatsapp || '5492914491141');
+      const provider = {
+        configured: Boolean(cleanWa),
+        mode: 'whatsapp',
+        label: cleanWa ? `WhatsApp Activo (+${cleanWa})` : 'Configurá tu número de WhatsApp',
+        studioWhatsapp: templates.studioWhatsapp || '5492914491141'
+      };
+      const logs = mailer.loadEmailLogs().slice(0, 25);
       return sendJson(res, 200, { templates, provider, logs });
     } catch (err) {
       return sendJson(res, 500, { error: err.message });
     }
   }
 
-  // 23. PUT /api/email/templates (Solo Admin)
+  // 23. PUT /api/email/templates (Solo Admin — Guarda plantillas de WhatsApp y sincroniza WhatsApp del estudio)
   if (req.method === 'PUT' && pathname === '/api/email/templates') {
     if (!(await requireAdmin(req, res))) return;
     try {
@@ -3514,9 +3575,32 @@ async function handleApiRequest(req, res, pathname, queryParams) {
       const templates = await mailer.saveEmailTemplates(supabase, {
         ...current,
         ...incoming,
+        booking: { ...(current.booking || {}), ...(incoming.booking || {}) },
+        reschedule: { ...(current.reschedule || {}), ...(incoming.reschedule || {}) },
+        cancellation: { ...(current.cancellation || {}), ...(incoming.cancellation || {}) },
         emailjs: { ...(current.emailjs || {}), ...(incoming.emailjs || {}) }
       });
-      return sendJson(res, 200, { success: true, templates });
+
+      // Sincronizar también el WhatsApp del estudio en payment_info si cambió
+      if (incoming.studioWhatsapp && supabase) {
+        try {
+          const { data: payRow } = await supabase.from('settings').select('value').eq('key', 'payment_info').maybeSingle();
+          const currentPay = (payRow && payRow.value && typeof payRow.value === 'object') ? payRow.value : {};
+          await supabase.from('settings').upsert({
+            key: 'payment_info',
+            value: { ...currentPay, whatsapp: String(incoming.studioWhatsapp).replace(/\D/g, '') || currentPay.whatsapp || '5492914491141' }
+          }, { onConflict: 'key' });
+        } catch (_) {}
+      }
+
+      const cleanWa = mailer.normalizeWhatsAppPhone(templates.studioWhatsapp || '5492914491141');
+      const provider = {
+        configured: Boolean(cleanWa),
+        mode: 'whatsapp',
+        label: cleanWa ? `WhatsApp Activo (+${cleanWa})` : 'Configurá tu número de WhatsApp',
+        studioWhatsapp: templates.studioWhatsapp || '5492914491141'
+      };
+      return sendJson(res, 200, { success: true, templates, provider });
     } catch (err) {
       return sendJson(res, 500, { error: err.message });
     }
@@ -3560,17 +3644,18 @@ async function handleApiRequest(req, res, pathname, queryParams) {
     }
   }
 
-  // 25. POST /api/email/preview (Solo Admin)
+  // 25. POST /api/email/preview (Solo Admin — Vista previa en vivo de mensaje WhatsApp)
   if (req.method === 'POST' && pathname === '/api/email/preview') {
     if (!(await requireAdmin(req, res))) return;
     try {
       const body = await parseJsonBody(req);
-      const type = body.type === 'cancellation' ? 'cancellation' : 'booking';
+      const type = body.type === 'cancellation' ? 'cancellation' : (body.type === 'reschedule' ? 'reschedule' : 'booking');
       const currentTemplates = await mailer.getEmailTemplates(supabase);
       const mergedTemplates = body.templates ? {
         ...currentTemplates,
         ...body.templates,
         booking: { ...currentTemplates.booking, ...(body.templates.booking || {}) },
+        reschedule: { ...(currentTemplates.reschedule || {}), ...(body.templates.reschedule || {}) },
         cancellation: { ...currentTemplates.cancellation, ...(body.templates.cancellation || {}) }
       } : currentTemplates;
 
@@ -3581,15 +3666,17 @@ async function handleApiRequest(req, res, pathname, queryParams) {
         time: '15:30',
         endTime: '17:30',
         price: 28000,
-        clientEmail: 'valentina@ejemplo.com',
+        clientPhone: mergedTemplates.studioWhatsapp || '5492914491141',
         clientNotes: 'Primera vez en Espacio Muna ✨'
       };
-      const reqOrigin = req.headers.origin || `http://${req.headers.host || `localhost:${port}`}`;
       const vars = mailer.buildAppointmentVars(sampleAppt, mergedTemplates, {
-        cancelReason: type === 'cancellation' ? 'Reprogramación solicitada con anticipación.' : ''
+        cancelReason: type === 'cancellation'
+          ? 'Reprogramación solicitada con anticipación.'
+          : (type === 'reschedule' ? 'Movimos tu turno 30 minutos para atenderte mejor.' : '')
       });
-      const rendered = mailer.buildEmailLayout({ type, templates: mergedTemplates, vars, baseUrl: reqOrigin });
-      return sendJson(res, 200, { success: true, subject: rendered.subject, html: rendered.html });
+      const whatsappText = mailer.buildWhatsAppMessage({ type, templates: mergedTemplates, vars });
+      const waUrl = mailer.buildWhatsAppUrl(body.phone || mergedTemplates.studioWhatsapp || '5492914491141', whatsappText);
+      return sendJson(res, 200, { success: true, type, whatsappText, waUrl });
     } catch (err) {
       return sendJson(res, 500, { error: err.message });
     }

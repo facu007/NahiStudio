@@ -808,6 +808,7 @@
       publishedDays: [],
       publishedDatesSet: new Set(),
       paymentInfo: null,
+      whatsappTemplates: null,
       selectedReceiptFile: null,
       _initialized: false,
       _submitting: false,
@@ -820,11 +821,12 @@
 
         if (window.NahiBackend) {
           try {
-            const [fetched, pubDays, payInfo, siteContent] = await Promise.all([
+            const [fetched, pubDays, payInfo, siteContent, wppTpl] = await Promise.all([
               window.NahiBackend.getServices(),
               window.NahiBackend.schedules ? window.NahiBackend.schedules.getPublishedDays(true) : Promise.resolve([]),
               window.NahiBackend.payments ? window.NahiBackend.payments.getInfo() : Promise.resolve(null),
-              window.NahiBackend.content ? window.NahiBackend.content.getAll() : Promise.resolve(null)
+              window.NahiBackend.content ? window.NahiBackend.content.getAll() : Promise.resolve(null),
+              window.NahiBackend.whatsapp ? window.NahiBackend.whatsapp.getPublicTemplates() : Promise.resolve(null)
             ]);
             if (fetched && fetched.length) {
               this.allServices = fetched;
@@ -836,6 +838,12 @@
             }
             if (payInfo) {
               this.paymentInfo = payInfo;
+            }
+            if (wppTpl) {
+              this.whatsappTemplates = wppTpl;
+              if (wppTpl.studioWhatsapp) {
+                this.paymentInfo = { ...(this.paymentInfo || {}), whatsapp: wppTpl.studioWhatsapp };
+              }
             }
             if (siteContent) {
               const bs = siteContent.bookingSection || {};

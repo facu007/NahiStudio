@@ -23,7 +23,12 @@ const DEFAULT_EMAIL_TEMPLATES = {
     intro: 'Hola {{nombre}}, ¡qué alegría recibirte en Nahi Studio! Te enviamos el comprobante personalizado de tu cita de {{servicio}} con {{profesional}}.',
     tipsTitle: 'Indicaciones importantes antes de asistir ✧',
     tips: '• Para Nail Art: asistí con tus manos limpias (si tenés material previo de otro estudio, avisanos para contemplar el retiro).\n• Para Tattoo Art: asistí bien descansada/o, hidratada/o y con ropa cómoda que descubra la zona a tatuar.\n• Tolerancia máxima de espera: 15 minutos para respetar el turno de cada clienta.',
-    footerNote: '¡Te esperamos en Espacio Muna para crear tu próximo diseño con arte, precisión y carácter! 🖤'
+    footerNote: '¡Te esperamos en Espacio Muna para crear tu próximo diseño con arte, precisión y carácter! 🖤',
+    whatsappText: '¡Hola {{primer_nombre}}! 💕 Te escribimos de *{{estudio}}*.\n\n✅ Tu turno quedó *CONFIRMADO*:\n💅 *Servicio:* {{servicio}}\n📅 *Fecha:* {{fecha}}\n⏰ *Horario:* {{hora}}\n💳 *Valor:* {{precio}} (seña del 20% recibida)\n📍 *Ubicación:* {{ubicacion}}\n\n✨ *Indicaciones:* tolerancia máxima de 15 min. ¡Te esperamos! 🖤'
+  },
+  reschedule: {
+    enabled: true,
+    whatsappText: '¡Hola {{primer_nombre}}! 💕 Te escribimos de *{{estudio}}* para avisarte que tu turno de *{{servicio}}* fue *MOVIDO / REPROGRAMADO*:\n\n📅 *Nueva fecha:* {{fecha}}\n⏰ *Nuevo horario:* {{hora}}\n📍 *Ubicación:* {{ubicacion}}\n💬 *Mensaje:* {{motivo}}\n\n¡Cualquier consulta nos escribís por acá! ✨'
   },
   cancellation: {
     enabled: true,
@@ -32,7 +37,8 @@ const DEFAULT_EMAIL_TEMPLATES = {
     heading: 'Hola {{primer_nombre}}, tu turno fue cancelado',
     intro: 'Hola {{nombre}}, te confirmamos que tu turno de {{servicio}} programado para el {{fecha}} ({{hora}}) quedó cancelado y el horario fue liberado en nuestra agenda.',
     rebookMessage: 'Cuando quieras volver a agendar tu momento de belleza, podés elegir un nuevo día y horario disponible en tiempo real desde nuestra agenda online ♡',
-    footerNote: 'Gracias por confiar en Nahi Studio. ¡Esperamos verte muy pronto! ✨'
+    footerNote: 'Gracias por confiar en Nahi Studio. ¡Esperamos verte muy pronto! ✨',
+    whatsappText: 'Hola {{primer_nombre}} 👋 Te escribimos de *{{estudio}}* para avisarte que tu turno fue *CANCELADO*:\n\n💅 *Servicio:* {{servicio}}\n📅 *Fecha:* {{fecha}}\n⏰ *Horario:* {{hora}}\n💬 *Motivo:* {{motivo}}\n\nEl horario quedó liberado. Cuando quieras coordinar un nuevo día, podés reservar en la web o respondernos por acá ♡'
   },
   emailjs: {
     publicKey: '',
@@ -68,6 +74,10 @@ function mergeTemplates(saved) {
     booking: {
       ...DEFAULT_EMAIL_TEMPLATES.booking,
       ...(src.booking || {})
+    },
+    reschedule: {
+      ...DEFAULT_EMAIL_TEMPLATES.reschedule,
+      ...(src.reschedule || {})
     },
     cancellation: {
       ...DEFAULT_EMAIL_TEMPLATES.cancellation,
@@ -150,8 +160,11 @@ async function saveEmailTemplates(supabase, newTemplates) {
 
 function loadEmailLogs() {
   try {
-    if (fs.existsSync(LOGS_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(LOGS_FILE, 'utf-8'));
+    const f = (process.env.VERCEL && fs.existsSync(TMP_LOGS_FILE))
+      ? TMP_LOGS_FILE
+      : (fs.existsSync(LOGS_FILE) ? LOGS_FILE : (fs.existsSync(TMP_LOGS_FILE) ? TMP_LOGS_FILE : null));
+    if (f) {
+      const parsed = JSON.parse(fs.readFileSync(f, 'utf-8'));
       if (Array.isArray(parsed)) return parsed;
     }
   } catch (e) {}
@@ -162,17 +175,49 @@ function appendEmailLog(entry) {
   try {
     const logs = loadEmailLogs();
     logs.unshift({
-      id: 'eml_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      id: (entry.channel === 'whatsapp' ? 'wpp_' : 'eml_') + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       createdAt: new Date().toISOString(),
       ...entry
     });
     const trimmed = logs.slice(0, 40);
-    fs.writeFileSync(LOGS_FILE, JSON.stringify(trimmed, null, 2), 'utf-8');
+    const target = process.env.VERCEL ? TMP_LOGS_FILE : LOGS_FILE;
+    try {
+      fs.writeFileSync(target, JSON.stringify(trimmed, null, 2), 'utf-8');
+    } catch (_) {
+      fs.writeFileSync(TMP_LOGS_FILE, JSON.stringify(trimmed, null, 2), 'utf-8');
+    }
     return trimmed[0];
   } catch (e) {
-    console.warn('[Mailer] Error registrando log de email:', e.message);
+    console.warn('[Mailer] Error registrando log de notificación:', e.message);
     return entry;
   }
+}
+
+function normalizeWhatsAppPhone(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('54')) return digits;
+  return '549' + digits.replace(/^0+/, '');
+}
+
+function buildWhatsAppUrl(phone, text) {
+  const clean = normalizeWhatsAppPhone(phone);
+  if (!clean) return '';
+  return `https://wa.me/${clean}?text=${encodeURIComponent(String(text || ''))}`;
+}
+
+function buildWhatsAppMessage({ type = 'booking', templates, vars }) {
+  const merged = mergeTemplates(templates);
+  const tKey = type === 'cancellation' ? 'cancellation' : (type === 'reschedule' ? 'reschedule' : 'booking');
+  const cfg = merged[tKey] || DEFAULT_EMAIL_TEMPLATES[tKey];
+  const rawTpl = (cfg && cfg.whatsappText) || DEFAULT_EMAIL_TEMPLATES[tKey].whatsappText;
+  const enrichedVars = {
+    ...vars,
+    motivo: vars.motivo || (tKey === 'cancellation'
+      ? 'El horario quedó liberado, escribinos para coordinar un nuevo día.'
+      : (tKey === 'reschedule' ? 'Horario actualizado desde Nahi Studio.' : ''))
+  };
+  return renderVarsPlain(rawTpl, enrichedVars).trim();
 }
 
 function formatDateSpanishLong(dateStr) {
@@ -223,7 +268,7 @@ function buildGoogleCalendarUrl({ serviceName, date, startTime, endTime, clientN
   }
   const text = encodeURIComponent(`Turno: ${serviceName} - Nahi Studio`);
   const details = encodeURIComponent(`Reserva personalizada para ${clientName} en Nahi Studio.`);
-  const loc = encodeURIComponent(location || 'Zona Hospital Penna, Bahía Blanca');
+  const loc = encodeURIComponent(location || 'Espacio Muna — Nahi Ciamprone Studio');
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${text}&dates=${cleanDate}T${cleanStart}/${cleanDate}T${cleanEnd}&details=${details}&location=${loc}`;
 }
 
@@ -234,7 +279,7 @@ function buildAppointmentVars(appt, templates, extra = {}) {
   const serviceName = appt.serviceName
     || appt.service?.name
     || appt.services?.name
-    || (rawNotes.includes('Tratamiento:') ? rawNotes.split('Tratamiento:')[1].split('\n')[0].trim() : 'Tratamiento de Pestañas');
+    || (rawNotes.includes('Tratamiento:') ? rawNotes.split('Tratamiento:')[1].split('\n')[0].trim() : 'Servicio en Nahi Studio');
 
   const dateRaw = String(appt.date || appt.appointment_date || '').slice(0, 10);
   const startClean = String(appt.time || appt.start_time || '10:00').slice(0, 5);
@@ -817,6 +862,10 @@ module.exports = {
   getProviderStatus,
   updateEmailEnvConfig,
   loadEmailLogs,
+  appendEmailLog,
+  normalizeWhatsAppPhone,
+  buildWhatsAppUrl,
+  buildWhatsAppMessage,
   buildAppointmentVars,
   buildEmailLayout,
   sendAppointmentEmail
